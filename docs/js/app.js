@@ -1,7 +1,7 @@
 // The first two screens: finding a player and choosing a game.
-import { backend, isDesktop } from "./backend.js?v=f9132303d4";
-import { leaveReview, openReview } from "./review.js?v=f9132303d4";
-import { loadPlayer, savePlayer } from "./store.js?v=f9132303d4";
+import { backend, isDesktop } from "./backend.js?v=30af297607";
+import { leaveReview, openReview } from "./review.js?v=30af297607";
+import { loadPlayer, savePlayer } from "./store.js?v=30af297607";
 
 const $ = (id) => document.getElementById(id);
 const SITES = { chesscom: "Chess.com", lichess: "Lichess" };

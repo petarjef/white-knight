@@ -36,7 +36,7 @@ Add `--browser` to open it in your browser instead of a window. Set `STOCKFISH_P
 
 Open it at [petarjef.github.io/white-knight](https://petarjef.github.io/white-knight/). GitHub Pages publishes the `docs` folder of the `main` branch.
 
-The site runs the same Python code in your browser through [Pyodide](https://pyodide.org), with a smaller build of Stockfish 19. That build is weaker and slower than the one on your computer. In a test on 30 games, its accuracy was just as close to Chess.com's, but about 3 in 10 move labels differed from the app's.
+The site runs the same Python code in your browser through [Pyodide](https://pyodide.org), with a smaller build of Stockfish 19. That build is weaker and slower than the one on your computer. In a test on 30 games, its accuracy was just as close to Chess.com's, but about 3 in 10 move labels differed from the app's. Within one version, the same game always gets the same review.
 
 ## How close is it to Chess.com?
 

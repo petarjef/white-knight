@@ -22,6 +22,12 @@ export const loadSound = () => read("sound") ?? true;
 export const saveSound = (on) => write("sound", on);
 
 const KEEP = 60;
+const VERSION = 2; // raise it when the analysis changes, so saved ones are made again
+if (read("analysis") !== VERSION) {
+  for (const key of read("games") ?? []) localStorage.removeItem(key);
+  write("games", []);
+  write("analysis", VERSION);
+}
 export const loadEvals = (id, depth) => read(`game:${id}:${depth}`);
 export function saveEvals(id, depth, evals) {
   const key = `game:${id}:${depth}`;

@@ -88,8 +88,9 @@ class WebEngine {
     await this.ready;
     const lines = [];
     let reached = 0;
+    // ucinewgame: forget the previous position, so the answer never depends on what came before.
     await this.until("bestmove",
-      ["setoption name MultiPV value 2", `position fen ${fen}`, `go depth ${depth} nodes ${mostNodes(depth)}`], (line) => {
+      ["ucinewgame", "setoption name MultiPV value 2", `position fen ${fen}`, `go depth ${depth} nodes ${mostNodes(depth)}`], (line) => {
         const match = line.match(/^info .*?\bdepth (\d+).*?\bmultipv (\d+) score (cp|mate) (-?\d+) (?!lowerbound|upperbound).*?\bpv (.+)$/);
         if (!match) return;
         reached = Number(match[1]);

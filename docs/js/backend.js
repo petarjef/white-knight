@@ -88,8 +88,9 @@ class WebEngine {
     await this.ready;
     const lines = [];
     let reached = 0;
+    // ucinewgame: forget the previous position, so the answer never depends on what came before.
     await this.until("bestmove",
-      ["setoption name MultiPV value 2", `position fen ${fen}`, `go depth ${depth} nodes ${mostNodes(depth)}`], (line) => {
+      ["ucinewgame", "setoption name MultiPV value 2", `position fen ${fen}`, `go depth ${depth} nodes ${mostNodes(depth)}`], (line) => {
         const match = line.match(/^info .*?\bdepth (\d+).*?\bmultipv (\d+) score (cp|mate) (-?\d+) (?!lowerbound|upperbound).*?\bpv (.+)$/);
         if (!match) return;
         reached = Number(match[1]);
@@ -109,7 +110,7 @@ class Web {
   }
 
   startPython() {
-    const worker = new Worker(new URL("./py-worker.js?v=f9132303d4", import.meta.url), { type: "module" });
+    const worker = new Worker(new URL("./py-worker.js?v=30af297607", import.meta.url), { type: "module" });
     const failAll = (message) => {
       for (const { reject } of this.waiting.values()) reject(new Error(message));
       this.waiting.clear();

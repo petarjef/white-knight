@@ -128,6 +128,8 @@ class Engine:
                 index, depth, entry = parsed
                 found[index] = entry
 
+        # Forget the previous position, so the answer never depends on what this engine did before.
+        self._send("ucinewgame")
         self._send(f"setoption name MultiPV value {multipv}")
         self._send(f"position fen {fen}")
         self._send(f"go {limit}")
