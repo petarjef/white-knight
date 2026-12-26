@@ -2,50 +2,66 @@
 
 <h1 align="center">White Knight</h1>
 
-<p align="center">Free game review for your Chess.com and Lichess games.<br>No account, no paywall, powered by Stockfish 19.</p>
+<p align="center">Free game review for your Chess.com and Lichess games, powered by Stockfish 19.<br>No account, no paywall.</p>
 
-![A reviewed game in White Knight](.github/review.jpg)
+<p align="center"><a href="https://petarjef.github.io/white-knight/"><strong>Open it in your browser</strong></a></p>
 
-## Download
+<p align="center">
+  <img src=".github/review.jpg" alt="A reviewed game: Morphy's queen sacrifice is marked as brilliant" width="74%">
+  <img src=".github/phone.jpg" alt="The same review on a phone" width="21.9%">
+</p>
 
-| Device | Get it |
+<p align="center"><sub>Morphy's queen sacrifice in Paris, 1858</sub></p>
+
+## Get it
+
+| Device | How |
 | --- | --- |
-| Windows 10 or 11 | [White-Knight-Windows.exe](https://github.com/petarjef/white-knight/releases/latest/download/White-Knight-Windows.exe) |
-| Android 8 or newer | [White-Knight-Android.apk](https://github.com/petarjef/white-knight/releases/latest/download/White-Knight-Android.apk) |
+| Windows 10 or 11 | [Download the app](https://github.com/petarjef/white-knight/releases/latest/download/White-Knight-Windows.exe) (89 MB) |
+| Android 8 or newer | [Download the app](https://github.com/petarjef/white-knight/releases/latest/download/White-Knight-Android.apk) (83 MB) |
 | iPhone and iPad | Open [the website](https://petarjef.github.io/white-knight/) in Safari, tap **Share**, then **Add to Home Screen** |
+| Mac and Linux | Use [the website](https://petarjef.github.io/white-knight/) |
 
-On a Mac or Linux, or if you don't want to install anything, use it at [petarjef.github.io/white-knight](https://petarjef.github.io/white-knight/).
-
-### The first time you open it
-
-The apps are free and not signed with a paid certificate, so your device asks once whether you trust them.
-
-- **Windows:** choose **More info**, then **Run anyway**.
-- **Android:** allow your browser to install apps when it asks.
+The apps are free and not signed with a paid certificate, so your device asks once whether you trust them. On Windows, choose **More info**, then **Run anyway**. On Android, allow your browser to install apps.
 
 ## What it does
 
-- Gets your last 20 games: all of them, or only rapid, blitz or bullet.
-- Reviews any game you paste as PGN. Chess.com can take up to 12 hours to share a new game, so this is the quickest way to review one you just played.
-- Shows a first report within seconds, then looks deeper while you read it.
-- Labels every move: Brilliant, Great, Tricky, Best, Excellent, Good, Book, Inaccuracy, Mistake, Miss or Blunder.
-- Shows accuracy and estimated Elo for both players, an evaluation bar and a graph of the game.
-- **Best move** replaces the last move with the one Stockfish prefers.
-- Lets you move any piece at any point to try your own idea. **Resume** takes you back to the game, and its accuracy and counts never change.
+- Gets your last 20 games from Chess.com or Lichess. You can ask for only rapid, blitz or bullet.
+- Reviews any game you paste as PGN. Chess.com can take up to 12 hours to share a new game, so paste it if you just finished playing.
+- Labels every move and shows accuracy and estimated Elo for both players.
+- Shows the first report within seconds, then looks deeper while you read it.
+- Replaces a move with the one Stockfish prefers when you press **Best move**.
+- Lets you move any piece to try your own idea. **Resume** takes you back to the game, and your accuracy stays the same.
 
-Every version runs the same full Stockfish and gives the same review: same labels, same accuracy. The Windows app is the fastest. The website downloads Stockfish once (80 MB) and keeps it, and shows a first report from a smaller one in the meantime. A phone without enough memory stays with the smaller one and says so.
+The app and the website run the same Stockfish, so a game gets the same labels and the same accuracy on both. The Windows app is the fastest. The website downloads Stockfish once (80 MB) and keeps it. A phone without enough memory uses a smaller Stockfish and tells you so.
+
+## What the labels mean
+
+| Label | When a move gets it |
+| --- | --- |
+| Brilliant | A sacrifice that is the best move, clearly better than the second best, in a game that isn't already won |
+| Great | The best move, when every other move is clearly worse |
+| Tricky | A Good move or an Inaccuracy that sacrifices or threatens something and leaves the opponent one good answer |
+| Best | Stockfish's first choice |
+| Excellent | Your winning chances fall by up to 2 percentage points |
+| Good | They fall by up to 5 points |
+| Inaccuracy | Up to 10 points |
+| Mistake | Up to 20 points |
+| Blunder | More than 20 points |
+| Miss | A Mistake or Blunder that wastes the chance your opponent just gave you |
+| Book | A known opening move |
+
+Stronger players need a bigger difference for a Brilliant, and for them a sacrifice won back right away doesn't count.
 
 ## How close is it to Chess.com?
 
-Close, but not the same. Chess.com does not publish its formulas.
+Close, but not the same, because Chess.com doesn't publish its formulas.
 
-- **Accuracy** is fitted to 546 public games that carry Chess.com's own numbers. On games left out of the fit it is 3 points away on average, and closer to 4 in beginners' games and sharp openings. The two engines never see every position the same way, so no formula can promise an exact match.
-- **Excellent to Blunder** use the limits Chess.com has published.
-- **Brilliant** is a sacrifice that is the engine's first choice, clearly better than the second, in a game that is not already won. Stronger players need a bigger difference, and a sacrifice won back right away does not count.
-- **Tricky** is a Good or Inaccuracy move that sacrifices or threatens something and leaves the opponent one good answer.
-- **Estimated Elo** starts from the player's rating and moves with their accuracy and the result. It is set on a single reviewed game, so treat it as a rough guess.
+Accuracy is fitted to 546 public games that carry Chess.com's own numbers. On games left out of the fit it is 3 points away on average, and about 4 in beginners' games and sharp openings.
 
-The same game always gets the same review, in the apps and on the website.
+The limits from Excellent to Blunder are the ones Chess.com has published. Brilliant, Great, Tricky and Miss follow its descriptions, so some of them will differ.
+
+Estimated Elo starts from the player's rating and moves with their accuracy and the result. Treat it as a rough guess.
 
 <details>
 <summary><strong>For developers</strong></summary>
@@ -71,7 +87,7 @@ python tools/build_site.py    # builds the website into docs/
 python tools/pack_engine.py   # only for a new Stockfish: packs the website's engine
 ```
 
-GitHub Pages publishes `docs` from the `main` branch. A tag such as `v1.1.0` makes GitHub build the apps, try each one and publish them as a release.
+GitHub Pages publishes `docs` from the `main` branch. A tag such as `v1.3.2` makes GitHub build the apps, try each one and publish them as a release.
 
 | Folder | What it holds |
 | --- | --- |
