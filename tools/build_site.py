@@ -5,6 +5,8 @@
 GitHub Pages serves docs/ from the main branch, so run this and commit the result after changing
 anything in web/ or whiteknight/core/.
 """
+import hashlib
+import re
 import shutil
 import zipfile
 from pathlib import Path
@@ -14,6 +16,23 @@ import chess
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "docs"
 SKIP = ("knight-original.png", "icon.ico")
+
+
+# Every place where one of our files names another one that changes between versions.
+LINKS = re.compile(r'''(?<=["'])((?:\./|\.\./|js/)?(?:[\w-]+\.js|style\.css|core\.zip))(?=["'])''')
+
+
+def stamp(site: Path) -> str:
+    """Put the version in those links, so a browser never mixes old saved files with new ones."""
+    files = [*sorted((site / "js").glob("*.js")), site / "index.html"]
+    digest = hashlib.sha256()
+    for path in (*files, site / "style.css", site / "core.zip"):
+        digest.update(path.read_bytes().replace(b"\r\n", b"\n"))
+    version = digest.hexdigest()[:10]
+    for path in files:
+        text = path.read_text(encoding="utf-8")
+        path.write_text(LINKS.sub(rf"\1?v={version}", text), encoding="utf-8", newline="\n")
+    return version
 
 
 def main() -> None:
@@ -34,8 +53,9 @@ def main() -> None:
             entry = zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0))
             entry.compress_type = zipfile.ZIP_DEFLATED
             bundle.writestr(entry, path.read_bytes().replace(b"\r\n", b"\n"))
+    version = stamp(SITE)
     size = sum(path.stat().st_size for path in SITE.rglob("*") if path.is_file())
-    print(f"{SITE} ({size / 1e6:.1f} MB)")
+    print(f"{SITE} version {version} ({size / 1e6:.1f} MB)")
 
 
 if __name__ == "__main__":

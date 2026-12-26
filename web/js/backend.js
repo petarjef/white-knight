@@ -6,6 +6,7 @@
 
 export const isDesktop = window.WHITE_KNIGHT === "desktop";
 
+const MONTHS = 120; // how far back to look on Chess.com, in months with games
 // Chess.com counts everything under three minutes as bullet, so ultraBullet belongs there too.
 const LICHESS_SPEEDS = {
   all: "ultraBullet,bullet,blitz,rapid,classical,correspondence",
@@ -183,7 +184,7 @@ class Web {
     } else {
       const site = "Chess.com";
       const { archives } = await (await this.get(`https://api.chess.com/pub/player/${user}/games/archives`, site)).json();
-      for (const month of archives.slice(-12).reverse()) {
+      for (const month of archives.slice(-MONTHS).reverse()) {
         const { games } = await (await this.get(month, site)).json();
         payload.push(...games.filter((game) => game.rules === "chess" && game.pgn
           && (speed === "all" || game.time_class === speed)));

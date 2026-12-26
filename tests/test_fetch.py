@@ -30,6 +30,20 @@ def test_lichess_is_asked_for_one_speed(monkeypatch):
     assert "perfType=bullet%2CultraBullet&" in asked[0] + "&" and "max=20" in asked[0]
 
 
+def test_chesscom_looks_past_a_year_for_a_rare_speed(monkeypatch):
+    months = [f"m{i}" for i in range(200)]
+
+    def answer(url, *_):
+        if url.endswith("archives"):
+            return json.dumps({"archives": months}).encode()
+        return json.dumps({"games": [{"rules": "chess", "pgn": "x", "end_time": int(url[1:]),
+                                      "time_class": "rapid" if int(url[1:]) % 4 == 0 else "daily"}]}).encode()
+
+    monkeypatch.setattr(fetch, "_open", answer)
+    games = fetch.latest("chesscom", "me", "rapid")
+    assert [g["end_time"] for g in games] == list(range(196, 116, -4))
+
+
 def test_unknown_speed():
     with pytest.raises(fetch.FetchError):
         fetch.latest("lichess", "me", "chess960")

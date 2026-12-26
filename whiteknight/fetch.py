@@ -11,6 +11,7 @@ from . import __version__
 HEADERS = {"User-Agent": f"WhiteKnight-chess-review/{__version__}"}
 WANTED = 20
 SITES = {"chesscom": "Chess.com", "lichess": "Lichess"}
+MONTHS = 120  # how far back to look on Chess.com, in months with games
 # Each choice as Lichess names it. Chess.com counts everything under three minutes as bullet.
 SPEEDS = {"all": "ultraBullet,bullet,blitz,rapid,classical,correspondence",
           "rapid": "rapid", "blitz": "blitz", "bullet": "bullet,ultraBullet"}
@@ -51,7 +52,7 @@ def latest(source: str, username: str, speed: str = "all") -> list[dict]:
 
     archives = json.loads(_open(f"https://api.chess.com/pub/player/{user}/games/archives", "Chess.com"))["archives"]
     games: list[dict] = []
-    for month in reversed(archives[-12:]):
+    for month in reversed(archives[-MONTHS:]):
         entries = json.loads(_open(month, "Chess.com"))["games"]
         games += [g for g in entries if g.get("rules") == "chess" and g.get("pgn")
                   and speed in ("all", g.get("time_class"))]
