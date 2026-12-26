@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import mimetypes
+import os
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -20,7 +21,8 @@ TYPES = {".webmanifest": "application/manifest+json", ".js": "text/javascript", 
 
 class App(ThreadingHTTPServer):
     daemon_threads = True
-    allow_reuse_address = False
+    # Outside Windows this only skips the wait after the app was closed. On Windows it would let two copies share a port.
+    allow_reuse_address = os.name != "nt"
 
     def __init__(self, port: int = PORT, pool: EnginePool | None = None):
         self._pool = pool

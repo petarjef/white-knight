@@ -116,7 +116,7 @@ class Engine:
                 return line
             if on_line:
                 on_line(line)
-        raise EngineError("Stockfish stopped unexpectedly.")
+        raise EngineError(f"Stockfish stopped unexpectedly (code {self.process.wait()}).")
 
     def analyse(self, fen: str, limit: str, multipv: int = 2) -> dict:
         found: dict[int, dict] = {}
