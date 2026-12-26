@@ -33,7 +33,7 @@ The apps are free and not signed with a paid certificate, so your device asks on
 - **Best move** replaces the last move with the one Stockfish prefers.
 - Lets you move any piece at any point to try your own idea. **Resume** takes you back to the game, and its accuracy and counts never change.
 
-The Windows app runs the full Stockfish. The website, Android and iPhone use a smaller one inside the browser, which is weaker and takes longer.
+Every version runs the same full Stockfish and gives the same review: same labels, same accuracy. The Windows app is the fastest. The website downloads Stockfish once (80 MB) and keeps it, and shows a first report from a smaller one in the meantime. A phone without enough memory stays with the smaller one and says so.
 
 ## How close is it to Chess.com?
 
@@ -45,7 +45,7 @@ Close, but not the same. Chess.com does not publish its formulas.
 - **Tricky** is a Good or Inaccuracy move that sacrifices or threatens something and leaves the opponent one good answer.
 - **Estimated Elo** starts from the player's rating and moves with their accuracy and the result. It is set on a single reviewed game, so treat it as a rough guess.
 
-The same game always gets the same review in the same version. The apps and the website can differ on some moves.
+The same game always gets the same review, in the apps and on the website.
 
 <details>
 <summary><strong>For developers</strong></summary>
@@ -68,6 +68,7 @@ python3 -m venv .venv
 python -m pip install -r requirements.txt pytest
 python -m pytest
 python tools/build_site.py    # builds the website into docs/
+python tools/pack_engine.py   # only for a new Stockfish: packs the website's engine
 ```
 
 GitHub Pages publishes `docs` from the `main` branch. A tag such as `v1.1.0` makes GitHub build the apps, try each one and publish them as a release.

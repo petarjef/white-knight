@@ -54,6 +54,8 @@ print("Games arrived.")
 tap(wait_for(r"Review", 10))
 wait_for(r"Looking deeper", 240)
 print("The first report is there and Stockfish is looking deeper.")
+if "small Stockfish" in adb("logcat", "-d", "-s", "WhiteKnight:*", check=False):
+    print("::warning::The full Stockfish did not run on this emulator, so the small one took over.")
 adb("shell", "input", "keyevent", "4")
 wait_for(r"thibault on Lichess", 15)
 print("The phone's Back button returns to the games. The Android app works.")

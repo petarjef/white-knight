@@ -3,8 +3,14 @@
 //   web:     the same Python through Pyodide, with Stockfish as WebAssembly
 //
 // fetchGames(source, username, speed), core(name, args), analyse(jobs, depth, onResult, signal)
-// A job is [fen, how many of the best moves to find]. A single job has an engine of its own, so a
+// A job is [fen, how many of the best moves to find]. A single job goes ahead of the others, so a
 // move someone tries out never waits for the rest of the game.
+//
+// Both use the same Stockfish with the same limits, one thread and nothing remembered between
+// positions, so they find the same moves and the same numbers. On the web it is large, so preview()
+// gives a first impression with a small one while the browser gets it.
+
+import { loadCrashes, saveCrashes } from "./store.js";
 
 export const isDesktop = window.WHITE_KNIGHT === "desktop";
 export const isWebsite = window.WHITE_KNIGHT === "web";
@@ -72,9 +78,58 @@ const mostNodes = (depth) => (depth <= 12 ? 300_000 : depth <= 16 ? 1_500_000 : 
 
 const SILENT = 90; // seconds without a word before Stockfish counts as stuck
 
+const SMALL = "vendor/stockfish/stockfish-19-lite-single.js";
+const FULL = "vendor/stockfish/stockfish-19-single.js";
+const PARTS = ["vendor/stockfish/stockfish-19-single-1.bin", "vendor/stockfish/stockfish-19-single-2.bin"];
+const PARTS_SIZE = 79_747_330; // bytes, all parts together
+const FULL_SIZE = 99_169_054; // bytes, unpacked
+const KEPT = "stockfish-19"; // where the browser keeps the parts; sw.js knows this name too
+
+// One full engine needs about 550 MB of memory, so a phone gets one or two and a computer up to four.
+const cores = Math.max(1, Math.floor((navigator.hardwareConcurrency || 2) / 2));
+const touch = globalThis.matchMedia?.("(pointer: coarse)").matches ?? false;
+const memory = navigator.deviceMemory ?? (touch ? 2 : 8); // GB, 8 at most; Safari and Firefox do not say
+const FULL_ENGINES = Math.max(1, Math.min(touch ? 2 : 4, cores, Math.floor(memory / (touch ? 4 : 2.5))));
+const SMALL_ENGINES = Math.min(6, cores);
+
+/** Get the full Stockfish, keep it for next time, and return an address the engines can start from. */
+async function fetchFull(tell) {
+  // The Android app carries the parts inside it, so there is nothing to keep.
+  const store = isWebsite ? await globalThis.caches?.open(KEPT).catch(() => null) : null;
+  const got = PARTS.map(() => 0);
+  const parts = await Promise.all(PARTS.map(async (address, n) => {
+    const saved = await store?.match(address);
+    if (saved) return saved.blob();
+    const response = await fetch(address);
+    if (!response.ok) throw new Error(`The full Stockfish could not be downloaded (error ${response.status}).`);
+    const chunks = [];
+    for (const reader = response.body.getReader(); ;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      got[n] += value.length;
+      tell(got.reduce((a, b) => a + b), PARTS_SIZE);
+    }
+    const part = new Blob(chunks);
+    await store?.put(address, new Response(part)).catch(() => {}); // no room: it is fetched again next time
+    return part;
+  }));
+  const unpacked = new Blob(parts).stream().pipeThrough(new DecompressionStream("gzip"));
+  const engine = await new Response(unpacked, { headers: { "Content-Type": "application/wasm" } }).blob();
+  if (engine.size !== FULL_SIZE) {
+    await globalThis.caches?.delete(KEPT);
+    throw new Error("The full Stockfish arrived damaged.");
+  }
+  return URL.createObjectURL(engine);
+}
+
 class WebEngine {
+  constructor(script) {
+    this.script = script;
+  }
+
   start() {
-    this.worker = new Worker("vendor/stockfish/stockfish-19-lite-single.js");
+    this.worker = new Worker(this.script);
     this.worker.onmessage = ({ data }) => {
       this.silent = 0;
       this.onLine?.(String(data));
@@ -145,8 +200,64 @@ class WebEngine {
   }
 }
 
+// Counts one crash until told otherwise. Leaving the page or putting the phone away is not a crash.
+function watchForCrash() {
+  const before = loadCrashes();
+  const mark = () => saveCrashes(document.hidden ? before : before + 1);
+  const leave = () => saveCrashes(before);
+  mark();
+  document.addEventListener("visibilitychange", mark);
+  addEventListener("pagehide", leave);
+  return () => {
+    document.removeEventListener("visibilitychange", mark);
+    removeEventListener("pagehide", leave);
+    saveCrashes(0);
+  };
+}
+
+// Engines of one kind working through one list.
+class Crew {
+  list = [];
+
+  constructor(script, size) {
+    this.engines = Array.from({ length: size }, () => new WebEngine(script));
+    this.free = [...this.engines];
+  }
+
+  run(jobs, depth, onResult, signal) {
+    const batch = { over: false };
+    const results = jobs.map(([fen, wanted], index) => new Promise((resolve, reject) => {
+      this.list[jobs.length === 1 ? "unshift" : "push"]({ fen, wanted, depth, signal, batch, resolve, reject });
+    }).then((result) => {
+      onResult?.(index, result);
+      return result;
+    }));
+    this.next();
+    return Promise.all(results).finally(() => { batch.over = true; }); // one failure ends the rest
+  }
+
+  next() {
+    clearTimeout(this.rest);
+    while (this.free.length && this.list.length) {
+      const job = this.list.shift();
+      if (job.batch.over) continue;
+      const engine = this.free.pop();
+      engine.analyse(job.fen, job.depth, job.wanted, job.signal).then(job.resolve, job.reject).finally(() => {
+        this.free.push(engine);
+        this.next();
+      });
+    }
+    // Give the memory back when nothing happens. An engine starts again by itself.
+    if (this.free.length === this.engines.length) this.rest = setTimeout(() => this.close(), 60_000);
+  }
+
+  close() {
+    clearTimeout(this.rest);
+    for (const engine of this.free) engine.stop(new Error("Stockfish was closed."));
+  }
+}
+
 class Web {
-  engines = [];
   waiting = new Map();
   nextId = 0;
 
@@ -184,27 +295,52 @@ class Web {
     return unwrap(JSON.parse(answer));
   }
 
-  async analyse(jobs, depth, onResult, signal) {
-    const slot = () => ({ engine: new WebEngine(), last: Promise.resolve() });
-    const size = Math.max(1, Math.min(6, Math.floor((navigator.hardwareConcurrency || 2) / 2)));
-    while (this.engines.length < size) this.engines.push(slot());
-    const slots = jobs.length === 1 ? [(this.spare ??= slot())] : this.engines;
-    const results = new Array(jobs.length);
-    let next = 0;
-    // Each engine works through the shared list; a new request queues behind a running one.
-    await Promise.all(slots.map((slot) => {
-      const run = slot.last.then(async () => {
-        while (next < jobs.length) {
-          signal?.throwIfAborted();
-          const index = next++;
-          results[index] = await slot.engine.analyse(jobs[index][0], depth, jobs[index][1], signal);
-          onResult?.(index, results[index]);
-        }
-      });
-      slot.last = run.catch(() => {});
-      return run;
+  /** A quick first impression from the small Stockfish. */
+  preview(jobs, depth, onResult, signal) {
+    if (this.problem) this.crew = this.problem = null; // a new review, so the full one gets another chance
+    if (!this.limited) this.download ??= this.fetchFull();
+    this.small ??= new Crew(SMALL, SMALL_ENGINES);
+    return this.small.run(jobs, depth, onResult, signal);
+  }
+
+  /** True where the full Stockfish took the page down twice: such a browser runs out of memory without a word. */
+  get limited() {
+    return loadCrashes() >= 2;
+  }
+
+  fetchFull() {
+    const download = fetchFull((bytes, all) => this.onDownload?.(bytes, all));
+    download.catch(() => { this.download = null; });
+    return download;
+  }
+
+  /** The engines for the real review: the full Stockfish, or the small one where that cannot run. */
+  engines() {
+    return (this.crew ??= this.startFull().catch((error) => {
+      console.warn("Using the small Stockfish:", error);
+      this.problem = error.message;
+      return (this.small ??= new Crew(SMALL, SMALL_ENGINES));
     }));
-    return results;
+  }
+
+  async startFull() {
+    if (this.limited) throw new Error("This device does not have enough memory for the full Stockfish.");
+    const address = await (this.download ??= this.fetchFull());
+    this.small?.close();
+    this.survived = watchForCrash();
+    const crew = new Crew(`${FULL}#${encodeURIComponent(address)}`, FULL_ENGINES);
+    await crew.run([["8/8/8/4k3/8/8/4P3/4K3 w - - 0 1", 1]], 1); // does it start at all?
+    return crew;
+  }
+
+  async analyse(jobs, depth, onResult, signal) {
+    const crew = await this.engines();
+    signal?.throwIfAborted();
+    try {
+      return await crew.run(jobs, depth, onResult, signal);
+    } finally {
+      if (jobs.length > 1) this.survived?.();
+    }
   }
 
   async get(url, site, headers) {

@@ -2,6 +2,7 @@
 const VERSION = "";
 const FILES = [];
 const SITE = `site-${VERSION}`;
+const ENGINE = "stockfish-19"; // js/backend.js fills this one with the full Stockfish
 const PYTHON = "python"; // Pyodide's addresses carry its version, so its files never change
 
 self.addEventListener("install", (event) => {
@@ -11,7 +12,7 @@ self.addEventListener("install", (event) => {
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(caches.keys().then((names) =>
-    Promise.all(names.filter((name) => name !== SITE && name !== PYTHON).map((name) => caches.delete(name)))));
+    Promise.all(names.filter((name) => ![SITE, PYTHON, ENGINE].includes(name)).map((name) => caches.delete(name)))));
 });
 
 self.addEventListener("fetch", (event) => {

@@ -21,8 +21,12 @@ export const savePlayer = (player) => write("player", player);
 export const loadSound = () => read("sound") ?? true;
 export const saveSound = (on) => write("sound", on);
 
+// How many times in a row the page went down with the full Stockfish.
+export const loadCrashes = () => read("crashes") ?? 0;
+export const saveCrashes = (count) => write("crashes", count);
+
 const KEEP = 60;
-const VERSION = 3; // raise it when the analysis changes, so saved ones are made again
+const VERSION = 4; // raise it when the analysis changes, so saved ones are made again
 if (read("analysis") !== VERSION) {
   for (const key of read("games") ?? []) localStorage.removeItem(key);
   write("games", []);

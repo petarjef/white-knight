@@ -61,7 +61,8 @@ export async function openReview(game) {
       const report = await backend.core("review", { pgn: game.pgn, evals });
       if (ticket === opened) showReport(game, report, known);
     };
-    const saved = loadEvals(game.id, DEPTH);
+    const slot = () => (backend.problem || backend.limited ? `${DEPTH}-small` : DEPTH);
+    const saved = loadEvals(game.id, slot());
     if (saved?.length === fens.length) return await show(saved, fens.map((fen, i) => [fen, saved[i]]));
 
     // A first look at every position gives a report within seconds. The full search then goes over it.
@@ -72,35 +73,48 @@ export async function openReview(game) {
       $("progress-text").textContent = `Stockfish has checked ${done} of ${fens.length} positions.`;
     };
     progress();
-    const evals = await backend.analyse(fens.map((fen) => [fen, 2]), FIRST_LOOK, () => { done++; progress(); }, signal);
-    if (ticket !== opened) return;
-    const jobs = await backend.core("deeper", { pgn: game.pgn, evals });
+    const look = fens.map((fen) => [fen, 2]);
+    const first = backend.preview ? "preview" : "analyse";
+    let evals = await backend[first](look, FIRST_LOOK, () => { done++; progress(); }, signal);
     await show(evals, []);
     if (ticket !== opened) return;
     const owner = state;
-    done = 0;
-    const checking = () => {
+    const checking = (text, part) => {
       if (ticket !== opened) return;
       $("checking").hidden = false;
-      $("checking-bar").value = done / jobs.length;
-      $("checking-text").textContent = `Looking deeper: ${done} of ${jobs.length}. Labels can still change.`;
+      $("checking-bar").hidden = part === null;
+      $("checking-bar").value = part ?? 0;
+      $("checking-text").textContent = text;
     };
-    checking();
     try {
+      if (backend.preview) {
+        // The full Stockfish starts over, so that the website ends with exactly the review the app gives.
+        const mb = (bytes) => Math.round(bytes / 1e6);
+        backend.onDownload = (bytes, all) => checking(
+          `Getting the full Stockfish, only this once: ${mb(bytes)} of ${mb(all)} MB. Labels can still change.`, bytes / all);
+        checking("Starting the full Stockfish. Labels can still change.", 0);
+        evals = await backend.analyse(look, FIRST_LOOK, null, signal);
+      }
+      const jobs = await backend.core("deeper", { pgn: game.pgn, evals });
+      if (ticket !== opened) return;
+      done = 0;
+      const deeper = () => checking(`Looking deeper: ${done} of ${jobs.length}. Labels can still change.`, done / jobs.length);
+      deeper();
       await backend.analyse(jobs.map(([index, lines]) => [fens[index], lines]), DEPTH, (n, result) => {
         const [index] = jobs[n];
         evals[index] = result;
         if (!owner.evals.has(fens[index])) owner.evals.set(fens[index], result);
         done++;
-        checking();
+        deeper();
       }, signal);
     } catch (error) {
-      if (ticket === opened) $("checking-text").textContent = `${error.message} This review is from a first look only.`;
+      checking(`${error.message} This review is from a first look only.`, null);
       return;
     }
     if (ticket !== opened) return;
-    saveEvals(game.id, DEPTH, evals);
+    saveEvals(game.id, slot(), evals);
     await show(evals, fens.map((fen, i) => [fen, evals[i]]));
+    if (backend.problem) checking(`${backend.problem} A smaller one did this review, so some moves can differ from the app.`, null);
   } catch (error) {
     if (ticket !== opened || error.name === "AbortError") return;
     $("progress").hidden = true;

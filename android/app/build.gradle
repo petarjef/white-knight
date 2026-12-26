@@ -32,6 +32,9 @@ android {
     sourceSets.main.assets.srcDirs = [layout.buildDirectory.dir("site").get().asFile]
 }
 
+// Stockfish is packed already, so packing it again would only make it slower to open.
+android.androidResources { noCompress "bin" }
+
 dependencies { implementation "androidx.webkit:webkit:1.12.1" }
 
 // The app is the built website, with runtime.js telling it where it runs.

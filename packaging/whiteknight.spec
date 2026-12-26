@@ -9,7 +9,9 @@ analysis = Analysis(
     [str(ROOT / "packaging" / "start.py")],
     pathex=[str(ROOT)],
     binaries=[(str(ROOT / "engine" / "stockfish.exe"), "engine")],
-    datas=[(str(ROOT / "web"), "web"), (str(ROOT / "whiteknight" / "core" / "data"), "whiteknight/core/data"),
+    # The app has its own Stockfish, so the website's stays out.
+    datas=[*((str(path), str(path.parent.relative_to(ROOT))) for path in (ROOT / "web").rglob("*")
+             if path.is_file() and "vendor" not in path.parts), (str(ROOT / "whiteknight" / "core" / "data"), "whiteknight/core/data"),
            (str(ROOT / "LICENSE"), ".")],
     excludes=["tkinter", "numpy", "PIL"],
 )

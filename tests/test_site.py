@@ -1,3 +1,4 @@
+import gzip
 import re
 from pathlib import Path
 
@@ -21,3 +22,13 @@ def test_app_and_site_stop_long_searches_at_the_same_point():
     source = (SITE.parent / "web" / "js" / "backend.js").read_text(encoding="utf-8")
     ceilings = [int(n.replace("_", "")) for n in re.findall(r"\d+(?:_\d{3})+", source.split("const mostNodes")[1].split(";")[0])]
     assert [search_limit(d) for d in (12, 16, 20)] == [f"depth {d} nodes {n}" for d, n in zip((12, 16, 20), ceilings)]
+
+
+def test_the_site_carries_the_whole_engine():
+    source = (SITE.parent / "web" / "js" / "backend.js").read_text(encoding="utf-8")
+    size = {name: int(re.search(rf"{name} = ([\d_]+)", source)[1].replace("_", "")) for name in ("PARTS_SIZE", "FULL_SIZE")}
+    packed = b"".join((SITE / name).read_bytes() for name in re.findall(r"vendor/stockfish/[\w-]+\.bin", source))
+    engine = gzip.decompress(packed)
+    assert (len(packed), len(engine)) == (size["PARTS_SIZE"], size["FULL_SIZE"])
+    assert engine[:4] == b"\0asm"
+    assert not re.search(r"\.bin\b", (SITE / "sw.js").read_text(encoding="utf-8")), "Visitors should not all download the engine"

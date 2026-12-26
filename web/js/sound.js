@@ -30,7 +30,7 @@ export async function play(kind) {
   if (!on) return;
   try {
     const ready = await prepare();
-    if (context.state === "suspended") await context.resume();
+    if (context.state !== "running") await context.resume();
     const names = FILES[kind];
     const source = context.createBufferSource();
     source.buffer = ready.get(names[Math.floor(Math.random() * names.length)]);
@@ -44,3 +44,5 @@ export async function play(kind) {
 }
 
 document.addEventListener("pointerdown", () => { if (on) prepare().catch(() => { clips = null; }); }, { once: true });
+// A phone pauses sound when the app goes to the background, and lets only a tap start it again.
+document.addEventListener("click", () => { if (on && context && context.state !== "running") context.resume().catch(() => {}); }, true);

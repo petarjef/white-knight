@@ -1,7 +1,8 @@
 // Keeps a copy of the website, so it opens like an app. tools/build_site.py fills in VERSION and FILES.
-const VERSION = "51aa139c26";
-const FILES = ["app.webmanifest", "assets/board.webp", "assets/fonts/montserrat-latin-ext-wght-normal.woff2", "assets/fonts/montserrat-latin-wght-normal.woff2", "assets/icon-32.png", "assets/icon-512.png", "assets/icon.png", "assets/logo.webp", "assets/pieces/bB.svg", "assets/pieces/bK.svg", "assets/pieces/bN.svg", "assets/pieces/bP.svg", "assets/pieces/bQ.svg", "assets/pieces/bR.svg", "assets/pieces/wB.svg", "assets/pieces/wK.svg", "assets/pieces/wN.svg", "assets/pieces/wP.svg", "assets/pieces/wQ.svg", "assets/pieces/wR.svg", "assets/scene.png", "assets/sounds/capture.wav", "assets/sounds/castle.wav", "assets/sounds/move-1.wav", "assets/sounds/move-2.wav", "assets/sounds/move-3.wav", "core.zip?v=51aa139c26", "index.html", "js/app.js?v=51aa139c26", "js/backend.js?v=51aa139c26", "js/board.js?v=51aa139c26", "js/labels.js?v=51aa139c26", "js/py-worker.js?v=51aa139c26", "js/review.js?v=51aa139c26", "js/runtime.js?v=51aa139c26", "js/sound.js?v=51aa139c26", "js/store.js?v=51aa139c26", "style.css?v=51aa139c26", "vendor/stockfish/COPYING.txt", "vendor/stockfish/stockfish-19-lite-single.js", "vendor/stockfish/stockfish-19-lite-single.wasm"];
+const VERSION = "0fa9daee21";
+const FILES = ["app.webmanifest", "assets/board.webp", "assets/fonts/montserrat-latin-ext-wght-normal.woff2", "assets/fonts/montserrat-latin-wght-normal.woff2", "assets/icon-32.png", "assets/icon-512.png", "assets/icon.png", "assets/logo.webp", "assets/pieces/bB.svg", "assets/pieces/bK.svg", "assets/pieces/bN.svg", "assets/pieces/bP.svg", "assets/pieces/bQ.svg", "assets/pieces/bR.svg", "assets/pieces/wB.svg", "assets/pieces/wK.svg", "assets/pieces/wN.svg", "assets/pieces/wP.svg", "assets/pieces/wQ.svg", "assets/pieces/wR.svg", "assets/scene.png", "assets/sounds/capture.wav", "assets/sounds/castle.wav", "assets/sounds/move-1.wav", "assets/sounds/move-2.wav", "assets/sounds/move-3.wav", "core.zip?v=0fa9daee21", "index.html", "js/app.js?v=0fa9daee21", "js/backend.js?v=0fa9daee21", "js/board.js?v=0fa9daee21", "js/labels.js?v=0fa9daee21", "js/py-worker.js?v=0fa9daee21", "js/review.js?v=0fa9daee21", "js/runtime.js?v=0fa9daee21", "js/sound.js?v=0fa9daee21", "js/store.js?v=0fa9daee21", "style.css?v=0fa9daee21", "vendor/stockfish/COPYING.txt", "vendor/stockfish/stockfish-19-lite-single.js", "vendor/stockfish/stockfish-19-lite-single.wasm", "vendor/stockfish/stockfish-19-single.js"];
 const SITE = `site-${VERSION}`;
+const ENGINE = "stockfish-19"; // js/backend.js fills this one with the full Stockfish
 const PYTHON = "python"; // Pyodide's addresses carry its version, so its files never change
 
 self.addEventListener("install", (event) => {
@@ -11,7 +12,7 @@ self.addEventListener("install", (event) => {
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(caches.keys().then((names) =>
-    Promise.all(names.filter((name) => name !== SITE && name !== PYTHON).map((name) => caches.delete(name)))));
+    Promise.all(names.filter((name) => ![SITE, PYTHON, ENGINE].includes(name)).map((name) => caches.delete(name)))));
 });
 
 self.addEventListener("fetch", (event) => {

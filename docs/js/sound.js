@@ -1,5 +1,5 @@
 // Wooden knocks for moves. Loaded after the first click, because browsers keep pages silent until then.
-import { loadSound, saveSound } from "./store.js?v=51aa139c26";
+import { loadSound, saveSound } from "./store.js?v=0fa9daee21";
 
 const FILES = { move: ["move-1", "move-2", "move-3"], capture: ["capture"], castle: ["castle"] };
 const LANDS = 0.07; // the piece slides first, then touches the board
@@ -30,7 +30,7 @@ export async function play(kind) {
   if (!on) return;
   try {
     const ready = await prepare();
-    if (context.state === "suspended") await context.resume();
+    if (context.state !== "running") await context.resume();
     const names = FILES[kind];
     const source = context.createBufferSource();
     source.buffer = ready.get(names[Math.floor(Math.random() * names.length)]);
@@ -44,3 +44,5 @@ export async function play(kind) {
 }
 
 document.addEventListener("pointerdown", () => { if (on) prepare().catch(() => { clips = null; }); }, { once: true });
+// A phone pauses sound when the app goes to the background, and lets only a tap start it again.
+document.addEventListener("click", () => { if (on && context && context.state !== "running") context.resume().catch(() => {}); }, true);

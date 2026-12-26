@@ -7,6 +7,7 @@ import android.os.Bundle;
 import android.util.Log;
 import android.webkit.ConsoleMessage;
 import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -47,6 +48,14 @@ public class MainActivity extends Activity {
                 } catch (ActivityNotFoundException nothingOpensIt) {
                     Log.w("WhiteKnight", "Nothing can open this link");
                 }
+                return true;
+            }
+
+            /** Out of memory. Open again instead of closing: the page then knows to use the smaller Stockfish. */
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                Log.w("WhiteKnight", "The page ran out of memory, opening it again");
+                recreate();
                 return true;
             }
         });

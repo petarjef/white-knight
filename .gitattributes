@@ -2,6 +2,7 @@
 *.bat text eol=crlf
 *.webp binary
 *.wasm binary
+*.bin binary
 *.woff2 binary
 *.ico binary
 *.wav binary

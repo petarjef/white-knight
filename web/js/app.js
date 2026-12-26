@@ -169,7 +169,7 @@ function offerApp() {
   if (/iPhone|iPad|iPod/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1)) {
     box.textContent = "To use it as an app, tap Share and then Add to Home Screen.";
   } else if (/Android/.test(agent)) box.append(link("Download the Android app", "White-Knight-Android.apk"));
-  else if (/Windows/.test(agent)) box.append(link("Download the Windows app", "White-Knight-Windows.exe"), " It is faster and stronger.");
+  else if (/Windows/.test(agent)) box.append(link("Download the Windows app", "White-Knight-Windows.exe"), " It gives the same review, faster.");
   else return;
   box.hidden = false;
 }
