@@ -10,7 +10,7 @@
 // positions, so they find the same moves and the same numbers. On the web it is large, so preview()
 // gives a first impression with a small one while the browser gets it.
 
-import { loadCrashes, saveCrashes } from "./store.js?v=d28b2222c1";
+import { loadCrashes, saveCrashes } from "./store.js?v=c21ba0a399";
 
 export const isDesktop = window.WHITE_KNIGHT === "desktop";
 export const isWebsite = window.WHITE_KNIGHT === "web";
@@ -266,7 +266,7 @@ class Web {
   }
 
   startPython() {
-    const worker = new Worker(new URL("./py-worker.js?v=d28b2222c1", import.meta.url), { type: "module" });
+    const worker = new Worker(new URL("./py-worker.js?v=c21ba0a399", import.meta.url), { type: "module" });
     const failAll = (message) => {
       for (const { reject } of this.waiting.values()) reject(new Error(message));
       this.waiting.clear();
@@ -331,7 +331,7 @@ class Web {
     const address = await (this.download ??= this.fetchFull());
     this.small?.close();
     this.survived = watchForCrash();
-    const script = new URL("./engine-worker.js?v=d28b2222c1", import.meta.url);
+    const script = new URL("./engine-worker.js?v=c21ba0a399", import.meta.url);
     script.searchParams.set("engine", address);
     const crew = new Crew(script, FULL_ENGINES);
     await crew.run([["8/8/8/4k3/8/8/4P3/4K3 w - - 0 1", 1]], 1); // does it start at all?

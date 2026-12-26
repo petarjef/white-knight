@@ -7,11 +7,11 @@
 <p align="center"><a href="https://petarjef.github.io/white-knight/"><strong>Open it in your browser</strong></a></p>
 
 <p align="center">
-  <img src=".github/review.jpg" alt="A reviewed game: Morphy's queen sacrifice is marked as brilliant" width="74%">
+  <img src=".github/review.jpg" alt="A reviewed game: Bobby Fischer's queen sacrifice is marked as brilliant" width="74%">
   <img src=".github/phone.jpg" alt="The same review on a phone" width="21.9%">
 </p>
 
-<p align="center"><sub>Morphy's queen sacrifice in Paris, 1858</sub></p>
+<p align="center"><sub>Bobby Fischer, aged 13, offers his queen in the Game of the Century, New York, 1956</sub></p>
 
 ## Get it
 
@@ -110,6 +110,7 @@ White Knight is under the GPL-3.0, see [LICENSE](LICENSE). It includes or uses:
 - [Stockfish](https://stockfishchess.org) and [Stockfish.js](https://github.com/nmrugg/stockfish.js), GPL-3.0
 - [python-chess](https://github.com/niklasf/python-chess), GPL-3.0, and its chess pieces by Colin M.L. Burnett
 - [Lichess chess openings](https://github.com/lichess-org/chess-openings), CC0
+- [Chess Pieces Move (Close)](https://freesound.org/s/733927/) by JJTaynos, CC0, the recording behind the move sounds
 - [Montserrat](https://github.com/JulietaUla/Montserrat) by Julieta Ulanovsky and the Montserrat project, SIL Open Font License
 
 White Knight is not connected to Chess.com or Lichess.

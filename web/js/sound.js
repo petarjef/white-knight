@@ -1,7 +1,8 @@
-// Wooden knocks for moves. Loaded after the first click, because browsers keep pages silent until then.
+// Knocks from a real wooden board. Loaded after the first click, because browsers keep pages silent until then.
 import { loadSound, saveSound } from "./store.js";
 
 const FILES = { move: ["move-1", "move-2", "move-3"], capture: ["capture"], castle: ["castle"] };
+const VERSION = new URL(import.meta.url).search; // new sounds come with a new version, not from the browser's old copy
 const LANDS = 0.07; // the piece slides first, then touches the board
 let context = null;
 let clips = null;
@@ -19,7 +20,7 @@ export function toggleSound() {
 function prepare() {
   context ??= new AudioContext();
   clips ??= Promise.all(Object.values(FILES).flat().map(async (name) => {
-    const response = await fetch(`assets/sounds/${name}.wav`);
+    const response = await fetch(`assets/sounds/${name}.wav${VERSION}`);
     if (!response.ok) throw new Error(`${name}.wav: ${response.status}`);
     return [name, await context.decodeAudioData(await response.arrayBuffer())];
   })).then((entries) => new Map(entries));

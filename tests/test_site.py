@@ -32,3 +32,13 @@ def test_the_site_carries_the_whole_engine():
     assert (len(packed), len(engine)) == (size["PARTS_SIZE"], size["FULL_SIZE"])
     assert engine[:4] == b"\0asm"
     assert not re.search(r"\.bin\b", (SITE / "sw.js").read_text(encoding="utf-8")), "Visitors should not all download the engine"
+
+
+def test_new_sounds_replace_the_old_ones_at_once():
+    worker = (SITE / "sw.js").read_text(encoding="utf-8")
+    version = re.search(r'VERSION = "(\w+)"', worker)[1]
+    sounds = [p.name for p in (SITE / "assets" / "sounds").glob("*.wav")]
+    assert sounds
+    for name in sounds:
+        assert f'"assets/sounds/{name}?v={version}"' in worker, "A page run by the previous version would play its old copy"
+        assert (SITE / "assets" / "sounds" / name).read_bytes() == (SITE.parent / "web" / "assets" / "sounds" / name).read_bytes()

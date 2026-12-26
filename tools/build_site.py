@@ -35,7 +35,7 @@ def stamp(site: Path) -> str:
         text = path.read_text(encoding="utf-8")
         path.write_text(LINKS.sub(rf"\1?v={version}", text), encoding="utf-8", newline="\n")
     changing = {"style.css", "core.zip"} | {path.name for path in files} - {"index.html"}
-    kept = [path.relative_to(site).as_posix() + (f"?v={version}" if path.name in changing else "")
+    kept = [path.relative_to(site).as_posix() + (f"?v={version}" if path.name in changing or path.suffix == ".wav" else "")
             for path in everything
             if path.name not in ("sw.js", ".nojekyll", "COPYING", "OFL.txt") and path.suffix != ".bin"]
     worker = (site / "sw.js").read_text(encoding="utf-8")
