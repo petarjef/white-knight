@@ -1,10 +1,10 @@
 // The review screen. The game's own moves, accuracy and counts never change here; moves the
 // player tries out live in `side`, a separate line that Resume throws away.
-import { backend } from "./backend.js?v=2c85d70f0a";
-import { Board } from "./board.js?v=2c85d70f0a";
-import { LABELS, badge } from "./labels.js?v=2c85d70f0a";
-import { play, soundOn, toggleSound } from "./sound.js?v=2c85d70f0a";
-import { loadEvals, saveEvals } from "./store.js?v=2c85d70f0a";
+import { backend } from "./backend.js?v=ccb6aec864";
+import { Board } from "./board.js?v=ccb6aec864";
+import { LABELS, badge } from "./labels.js?v=ccb6aec864";
+import { play, soundOn, toggleSound } from "./sound.js?v=ccb6aec864";
+import { loadEvals, saveEvals } from "./store.js?v=ccb6aec864";
 
 const $ = (id) => document.getElementById(id);
 const escape = (value) => String(value).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -27,6 +27,7 @@ function drawSoundButton() {
 drawSoundButton();
 
 const board = new Board($("board"), (uci) => tryMove(uci));
+const FIRST_LOOK = 12;
 const DEPTH = 20;
 let state = null; // { game, report, ply, side, evals, depth }
 let running = null;
@@ -36,7 +37,6 @@ let heard = null; // the position last shown, so that only real moves make a sou
 // ---- opening a game -------------------------------------------------------
 
 export async function openReview(game) {
-  const depth = DEPTH;
   leaveReview();
   const ticket = ++opened;
   const signal = (running = new AbortController()).signal;
@@ -53,37 +53,101 @@ export async function openReview(game) {
   drawEvalbar({ white_win: 0.5, text: "0.00" });
   board.show({ fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1" });
 
+  const awake = stayAwake();
   try {
     const { fens } = await backend.core("prepare", { pgn: game.pgn });
     if (ticket !== opened) return;
-    let evals = loadEvals(game.id, depth);
-    if (evals?.length !== fens.length) {
-      let done = 0;
-      const progress = () => {
-        if (ticket !== opened) return;
-        $("progress").value = done / fens.length;
-        $("progress-text").textContent = `Stockfish has checked ${done} of ${fens.length} positions.`;
-      };
-      progress();
-      evals = await backend.analyse(fens, depth, () => { done++; progress(); }, signal);
+    const show = async (evals, known) => {
+      const report = await backend.core("review", { pgn: game.pgn, evals });
+      if (ticket === opened) showReport(game, report, known);
+    };
+    const saved = loadEvals(game.id, DEPTH);
+    if (saved?.length === fens.length) return await show(saved, fens.map((fen, i) => [fen, saved[i]]));
+
+    // A first look at every position gives a report within seconds. The full search then goes over it.
+    let done = 0;
+    const progress = () => {
       if (ticket !== opened) return;
-      saveEvals(game.id, depth, evals);
-    }
-    const report = await backend.core("review", { pgn: game.pgn, evals });
+      $("progress").value = done / fens.length;
+      $("progress-text").textContent = `Stockfish has checked ${done} of ${fens.length} positions.`;
+    };
+    progress();
+    const evals = await backend.analyse(fens.map((fen) => [fen, 2]), FIRST_LOOK, () => { done++; progress(); }, signal);
     if (ticket !== opened) return;
-    state = { game, report, depth, ply: 0, side: null, evals: new Map(fens.map((fen, i) => [fen, evals[i]])) };
-    $("loading").hidden = true;
-    $("report").hidden = false;
-    drawReport();
-    selectTab("summary");
-    heard = null;
-    render();
+    const jobs = await backend.core("deeper", { pgn: game.pgn, evals });
+    await show(evals, []);
+    if (ticket !== opened) return;
+    const owner = state;
+    done = 0;
+    const checking = () => {
+      if (ticket !== opened) return;
+      $("checking").hidden = false;
+      $("checking-bar").value = done / jobs.length;
+      $("checking-text").textContent = `Looking deeper: ${done} of ${jobs.length}. Labels can still change.`;
+    };
+    checking();
+    try {
+      await backend.analyse(jobs.map(([index, lines]) => [fens[index], lines]), DEPTH, (n, result) => {
+        const [index] = jobs[n];
+        evals[index] = result;
+        if (!owner.evals.has(fens[index])) owner.evals.set(fens[index], result);
+        done++;
+        checking();
+      }, signal);
+    } catch (error) {
+      if (ticket === opened) $("checking-text").textContent = `${error.message} This review is from a first look only.`;
+      return;
+    }
+    if (ticket !== opened) return;
+    saveEvals(game.id, DEPTH, evals);
+    await show(evals, fens.map((fen, i) => [fen, evals[i]]));
   } catch (error) {
     if (ticket !== opened || error.name === "AbortError") return;
     $("progress").hidden = true;
     $("progress-text").textContent = error.message;
     $("cancel").textContent = "Back to games";
+  } finally {
+    awake();
   }
+}
+
+// The first report opens the review. A later one takes its place without moving anything.
+function showReport(game, report, known) {
+  const first = !state;
+  state ??= { game, depth: DEPTH, ply: 0, side: null, evals: new Map() };
+  state.report = report;
+  for (const [fen, result] of known) state.evals.set(fen, result);
+  $("checking").hidden = true;
+  $("loading").hidden = true;
+  $("report").hidden = false;
+  drawReport();
+  if (first) {
+    selectTab("summary");
+    heard = null;
+  }
+  render();
+}
+
+// Keeps a phone from falling asleep in the middle of the work, which would stop it.
+function stayAwake() {
+  let lock = null;
+  let over = false;
+  const ask = async () => {
+    if (over || document.hidden) return;
+    try {
+      lock = await navigator.wakeLock.request("screen");
+      if (over) lock.release();
+    } catch { /* not every browser can */ }
+  };
+  document.addEventListener("visibilitychange", ask);
+  window.Phone?.keepAwake(true); // the Android app
+  ask();
+  return () => {
+    over = true;
+    document.removeEventListener("visibilitychange", ask);
+    window.Phone?.keepAwake(false);
+    lock?.release();
+  };
 }
 
 export function leaveReview() {
@@ -156,7 +220,6 @@ async function playBest() {
 
 // Put a move into the side line after `parent`, show it at once and label it when Stockfish is done.
 async function addMove(side, uci, parent) {
-  const { report } = state;
   const owner = state;
   selectTab("moves");
   let move;
@@ -180,12 +243,12 @@ async function addMove(side, uci, parent) {
   } catch (error) {
     move.problem = error.message;
   }
-  if (state === owner && report === state.report && current() === move) render();
+  if (state === owner && current() === move) render();
 }
 
 function evalOf(owner, fen) {
   if (!owner.evals.has(fen)) {
-    const job = backend.analyse([fen], owner.depth).then(([result]) => result);
+    const job = backend.analyse([[fen, 2]], owner.depth).then(([result]) => result);
     owner.evals.set(fen, job);
     job.catch(() => owner.evals.delete(fen));
   }

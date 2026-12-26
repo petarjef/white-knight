@@ -109,6 +109,15 @@ def test_review_of_a_whole_game():
         assert sum(result["counts"][color].values()) == 2
 
 
+def test_only_close_calls_skip_the_second_best_move():
+    fens = review.prepare("1. f3 e5 2. g4 Qh4#")["fens"]
+    looks = [[line("e2e4", 30), line("d2d4", 25)], [line("e7e5", 30), line("d7d5", -90)], [line("e2e4", 0)],
+             [line("d8h4", mate=1), line("d7d5", 100)], []]
+    evals = [{"depth": 12, "lines": lines} for lines in looks]
+    assert len(fens) == len(evals)
+    assert review.deeper("1. f3 e5 2. g4 Qh4#", evals) == [[0, 1], [1, 2], [2, 1], [3, 2]]
+
+
 def test_trying_another_move():
     fen = review.prepare(PGN)["fens"][2]
     played = review.play(fen, "a2a4")

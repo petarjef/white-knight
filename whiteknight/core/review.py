@@ -83,6 +83,23 @@ def read_pgn(pgn: str, username: str = "") -> dict:
     }
 
 
+# Finding the second-best move as well nearly doubles the work, and only Brilliant, Great and Tricky look
+# at it. They need a gap of at least 0.05, so a first look that sees less than this can do without.
+SECOND_FROM = 0.03
+
+
+def deeper(pgn: str, evals: list[dict]) -> list[list[int]]:
+    """What to search in full after a first look: [position, how many of its best moves to find]."""
+    jobs = []
+    for index, (fen, first) in enumerate(zip(prepare(pgn)["fens"], evals, strict=True)):
+        lines = position_eval(chess.Board(fen), first)["lines"]
+        if not lines:
+            continue  # the game is over here
+        chances = [win_chance({"mate": line["mate"]} if "mate" in line else {"cp": line["cp"]}) for line in lines[:2]]
+        jobs.append([index, 2 if len(chances) == 2 and chances[0] - chances[1] >= SECOND_FROM else 1])
+    return jobs
+
+
 def _score_text(white_score: dict, winner: str | None = None) -> str:
     if winner:
         return "1-0" if winner == "white" else "0-1"
@@ -220,7 +237,7 @@ def review(pgn: str, evals: list[dict]) -> dict:
     }
 
 
-FUNCTIONS = {"games": games.parse, "read_pgn": read_pgn, "prepare": prepare, "review": review, "position": position,
+FUNCTIONS = {"games": games.parse, "read_pgn": read_pgn, "prepare": prepare, "deeper": deeper, "review": review, "position": position,
              "play": play, "describe": describe, "judge": judge_move}
 
 

@@ -153,6 +153,8 @@ class EnginePool:
         self.size = size or max(1, min(8, (os.cpu_count() or 2) // 2))
         self._idle: queue.LifoQueue[Engine] = queue.LifoQueue()
         self._all: list[Engine] = []
+        self._spare: Engine | None = None  # for moves tried out while a game is still being checked
+        self._spare_lock = threading.Lock()
         self._lock = threading.Lock()
 
     def _take(self) -> Engine:
@@ -179,22 +181,33 @@ class EnginePool:
         self._idle.put(engine)
         return result
 
-    def analyse_many(self, fens: list[str], limit: str, multipv: int = 2, on_done=None, cancelled=None) -> list[dict]:
-        def work(fen: str) -> dict:
+    def analyse_one(self, fen: str, limit: str, multipv: int = 2) -> dict:
+        with self._spare_lock:
+            self._spare = self._spare or Engine(self.path)
+            try:
+                return self._spare.analyse(fen, limit, multipv)
+            except EngineError:
+                self._spare.process.kill()
+                self._spare = None
+                raise
+
+    def analyse_many(self, jobs: list[tuple[str, int]], limit: str, on_done=None, cancelled=None) -> list[dict]:
+        """Each job is a position and how many of its best moves to find."""
+        def work(fen: str, multipv: int) -> dict:
             if cancelled and cancelled():
                 raise Cancelled
-            return self.analyse(fen, limit, multipv)
+            return (self.analyse_one if len(jobs) == 1 else self.analyse)(fen, limit, multipv)
 
-        results: list[dict | None] = [None] * len(fens)
+        results: list[dict | None] = [None] * len(jobs)
         with ThreadPoolExecutor(self.size) as workers:
-            jobs = {workers.submit(work, fen): i for i, fen in enumerate(fens)}
+            waiting = {workers.submit(work, fen, multipv): i for i, (fen, multipv) in enumerate(jobs)}
             try:
-                for job in as_completed(jobs):
-                    results[jobs[job]] = job.result()
+                for job in as_completed(waiting):
+                    results[waiting[job]] = job.result()
                     if on_done:
-                        on_done(jobs[job], results[jobs[job]])
+                        on_done(waiting[job], results[waiting[job]])
             except BaseException:
-                for job in jobs:
+                for job in waiting:
                     job.cancel()
                 raise
         return results
@@ -202,5 +215,7 @@ class EnginePool:
     def close(self) -> None:
         with self._lock:
             engines, self._all = self._all, []
+        if self._spare:
+            engines.append(self._spare)
         for engine in engines:
             engine.close()

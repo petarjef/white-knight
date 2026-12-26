@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.util.Log;
 import android.webkit.ConsoleMessage;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -56,6 +57,13 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
+        page.addJavascriptInterface(new Object() {
+            /** The screen stays on while a game is being checked: a sleeping phone would stop the work. */
+            @JavascriptInterface
+            public void keepAwake(boolean on) {
+                runOnUiThread(() -> page.setKeepScreenOn(on));
+            }
+        }, "Phone");
         setContentView(page);
         page.loadUrl("https://" + HOST + "/assets/site/index.html");
     }

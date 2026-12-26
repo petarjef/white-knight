@@ -1,5 +1,5 @@
 // The chessboard: draws a position, and reports moves made by dragging or by two clicks.
-import { LABELS, badge } from "./labels.js?v=2c85d70f0a";
+import { LABELS, badge } from "./labels.js?v=ccb6aec864";
 
 const FILES = "abcdefgh";
 const NAMES = { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king" };

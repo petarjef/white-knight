@@ -148,7 +148,10 @@ progress { width: 100%; height: .8rem; appearance: none; border: 0; border-radiu
 progress::-webkit-progress-bar { background: var(--felt-deep); }
 progress::-webkit-progress-value { background: var(--maple); transition: width .2s; }
 progress::-moz-progress-bar { background: var(--maple); }
-.report { min-height: 0; display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) auto auto; }
+.report { min-height: 0; display: flex; flex-direction: column; }
+.report > .pane { flex: 1; min-height: 0; }
+.checking { padding: .8rem 1.1rem 0; color: var(--maple); font-size: .9rem; }
+.checking progress { display: block; height: .3rem; margin-top: .45rem; }
 .accuracy { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: end; gap: .8rem; padding: .9rem 1.1rem .7rem; }
 .accuracy span { display: flex; align-items: center; gap: .4rem; overflow: hidden; white-space: nowrap; color: var(--muted); }
 .accuracy b { font-weight: inherit; overflow: hidden; text-overflow: ellipsis; }
@@ -216,7 +219,8 @@ progress::-moz-progress-bar { background: var(--maple); }
   .evalbar span { font-size: .58rem; }
   .stage { gap: .4rem; }
   .panel { height: auto; width: 100%; max-width: 36rem; justify-self: center; }
-  .report { grid-template-rows: none; }
+  .report > .pane { flex: none; }
+  .checking { order: -3; }
   .moves { max-height: 15rem; }
   .actions { order: -2; border: 0; }
   .controls { order: -1; padding-bottom: .3rem; }

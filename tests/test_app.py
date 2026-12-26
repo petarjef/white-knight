@@ -9,9 +9,10 @@ from whiteknight.server import App
 
 
 class FakePool:
-    def analyse_many(self, fens, limit, on_done=None, cancelled=None):
+    def analyse_many(self, jobs, limit, on_done=None, cancelled=None):
         assert limit == "depth 12 nodes 300000"
-        for index in range(len(fens)):
+        for index, (_, lines) in enumerate(jobs):
+            assert lines == 2
             on_done(index, {"depth": 12, "lines": []})
 
     def close(self):
@@ -62,14 +63,14 @@ def test_core_and_analysis_endpoints(ask):
     status, body = ask("POST", "/api/core/position", {"fen": fen})
     assert status == 200 and json.loads(body)["ok"]["promotions"] == ["a7a8"]
     assert ask("POST", "/api/core/nothing", {})[0] == 404
-    lines = ask("POST", "/api/analyse", {"fens": [fen, fen], "depth": 12})[1].splitlines()
+    lines = ask("POST", "/api/analyse", {"jobs": [[fen, 2], [fen, 2]], "depth": 12})[1].splitlines()
     assert [json.loads(line)["index"] for line in lines] == [0, 1]
-    assert ask("POST", "/api/analyse", {"fens": [fen], "depth": 99})[0] == 400
+    assert ask("POST", "/api/analyse", {"jobs": [[fen, 2]], "depth": 99})[0] == 400
 
 
 @pytest.mark.parametrize("ask", [NoPool], indirect=True)
 def test_engine_problems_reach_the_page(ask):
-    body = ask("POST", "/api/analyse", {"fens": ["x"], "depth": 12})[1]
+    body = ask("POST", "/api/analyse", {"jobs": [["x", 2]], "depth": 12})[1]
     assert json.loads(body) == {"error": "Stockfish stopped unexpectedly."}
 
 

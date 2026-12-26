@@ -2,7 +2,9 @@
 //   desktop: the Python app on this computer, with native Stockfish
 //   web:     the same Python through Pyodide, with Stockfish as WebAssembly
 //
-// fetchGames(source, username, speed), core(name, args), analyse(fens, depth, onResult, signal)
+// fetchGames(source, username, speed), core(name, args), analyse(jobs, depth, onResult, signal)
+// A job is [fen, how many of the best moves to find]. A single job has an engine of its own, so a
+// move someone tries out never waits for the rest of the game.
 
 export const isDesktop = window.WHITE_KNIGHT === "desktop";
 export const isWebsite = window.WHITE_KNIGHT === "web";
@@ -41,10 +43,10 @@ class Desktop {
     return unwrap(await (await this.post(`/api/core/${name}`, args)).json());
   }
 
-  async analyse(fens, depth, onResult, signal) {
-    const response = await this.post("/api/analyse", { fens, depth }, signal);
+  async analyse(jobs, depth, onResult, signal) {
+    const response = await this.post("/api/analyse", { jobs, depth }, signal);
     if (response.headers.get("Content-Type") === "application/json") return unwrap(await response.json());
-    const results = new Array(fens.length);
+    const results = new Array(jobs.length);
     const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
     let rest = "";
     for (;;) {
@@ -59,7 +61,7 @@ class Desktop {
         onResult?.(item.index, item.eval);
       }
     }
-    if (Object.keys(results).length < fens.length) throw new Error("The analysis stopped early. Try again.");
+    if (Object.keys(results).length < jobs.length) throw new Error("The analysis stopped early. Try again.");
     return results;
   }
 }
@@ -68,30 +70,72 @@ class Desktop {
 // This stops those early and leaves about 98 in 100 positions alone. Same numbers as in engine.py.
 const mostNodes = (depth) => (depth <= 12 ? 300_000 : depth <= 16 ? 1_500_000 : 6_000_000);
 
+const SILENT = 90; // seconds without a word before Stockfish counts as stuck
+
 class WebEngine {
-  constructor() {
+  start() {
     this.worker = new Worker("vendor/stockfish/stockfish-19-lite-single.js");
-    this.worker.onmessage = ({ data }) => this.onLine?.(String(data));
-    this.worker.onerror = () => this.fail?.(new Error("Stockfish could not start in this browser."));
+    this.worker.onmessage = ({ data }) => {
+      this.silent = 0;
+      this.onLine?.(String(data));
+    };
+    this.worker.onerror = () => this.stop(new Error("Stockfish could not start in this browser."));
+    // Counting ticks instead of reading the clock leaves out the time a phone spent asleep.
+    this.silent = 0;
+    this.watch = setInterval(() => {
+      if (this.fail && ++this.silent > SILENT) this.stop(new Error("Stockfish stopped answering. Try again."));
+    }, 1000);
     this.ready = this.until("uciok", ["uci"])
       .then(() => this.until("readyok", ["setoption name Hash value 32", "isready"]));
+  }
+
+  stop(reason) {
+    clearInterval(this.watch);
+    this.worker?.terminate();
+    this.worker = null;
+    this.fail?.(reason);
+    this.fail = null;
   }
 
   until(prefix, commands, onLine) {
     return new Promise((resolve, reject) => {
       this.fail = reject;
-      this.onLine = (line) => (line.startsWith(prefix) ? resolve(line) : onLine?.(line));
+      this.silent = 0;
+      this.onLine = (line) => {
+        if (!line.startsWith(prefix)) return onLine?.(line);
+        this.fail = null;
+        resolve(line);
+      };
       for (const command of commands) this.worker.postMessage(command);
     });
   }
 
-  async analyse(fen, depth) {
+  async analyse(fen, depth, wanted, signal) {
+    const quit = () => this.stop(signal.reason); // leaving a review should not keep the processor busy
+    signal?.addEventListener("abort", quit, { once: true });
+    try {
+      for (let attempt = 1; ; attempt++) {
+        signal?.throwIfAborted();
+        try {
+          return await this.search(fen, depth, wanted);
+        } catch (error) {
+          this.stop(error);
+          if (attempt === 2) throw error;
+        }
+      }
+    } finally {
+      signal?.removeEventListener("abort", quit);
+    }
+  }
+
+  async search(fen, depth, wanted) {
+    if (!this.worker) this.start();
     await this.ready;
     const lines = [];
     let reached = 0;
     // ucinewgame: forget the previous position, so the answer never depends on what came before.
     await this.until("bestmove",
-      ["ucinewgame", "setoption name MultiPV value 2", `position fen ${fen}`, `go depth ${depth} nodes ${mostNodes(depth)}`], (line) => {
+      ["ucinewgame", `setoption name MultiPV value ${wanted}`, `position fen ${fen}`, `go depth ${depth} nodes ${mostNodes(depth)}`], (line) => {
         const match = line.match(/^info .*?\bdepth (\d+).*?\bmultipv (\d+) score (cp|mate) (-?\d+) (?!lowerbound|upperbound).*?\bpv (.+)$/);
         if (!match) return;
         reached = Number(match[1]);
@@ -140,18 +184,20 @@ class Web {
     return unwrap(JSON.parse(answer));
   }
 
-  async analyse(fens, depth, onResult, signal) {
-    const size = Math.max(1, Math.min(6, Math.floor((navigator.hardwareConcurrency || 2) / 2), fens.length));
-    while (this.engines.length < size) this.engines.push({ engine: new WebEngine(), last: Promise.resolve() });
-    const results = new Array(fens.length);
+  async analyse(jobs, depth, onResult, signal) {
+    const slot = () => ({ engine: new WebEngine(), last: Promise.resolve() });
+    const size = Math.max(1, Math.min(6, Math.floor((navigator.hardwareConcurrency || 2) / 2)));
+    while (this.engines.length < size) this.engines.push(slot());
+    const slots = jobs.length === 1 ? [(this.spare ??= slot())] : this.engines;
+    const results = new Array(jobs.length);
     let next = 0;
     // Each engine works through the shared list; a new request queues behind a running one.
-    await Promise.all(this.engines.slice(0, size).map((slot) => {
+    await Promise.all(slots.map((slot) => {
       const run = slot.last.then(async () => {
-        while (next < fens.length) {
+        while (next < jobs.length) {
           signal?.throwIfAborted();
           const index = next++;
-          results[index] = await slot.engine.analyse(fens[index], depth);
+          results[index] = await slot.engine.analyse(jobs[index][0], depth, jobs[index][1], signal);
           onResult?.(index, results[index]);
         }
       });

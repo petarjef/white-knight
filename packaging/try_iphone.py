@@ -30,6 +30,7 @@ def check(page, address, said):
     page.locator("#pgn").fill(GAME)
     page.get_by_role("button", name="Review this game").click()
     page.locator("#accuracy strong").first.wait_for(timeout=180_000)
+    page.locator("#checking").wait_for(state="hidden", timeout=180_000)
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "The review is wider than the screen"
     page.locator("#review [data-back]").click()
     page.locator("#paste-form").wait_for(timeout=5_000)

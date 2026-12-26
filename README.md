@@ -27,6 +27,7 @@ The apps are free and not signed with a paid certificate, so your device asks on
 
 - Gets your last 20 games: all of them, or only rapid, blitz or bullet.
 - Reviews any game you paste as PGN. Chess.com can take up to 12 hours to share a new game, so this is the quickest way to review one you just played.
+- Shows a first report within seconds, then looks deeper while you read it.
 - Labels every move: Brilliant, Great, Tricky, Best, Excellent, Good, Book, Inaccuracy, Mistake, Miss or Blunder.
 - Shows accuracy and estimated Elo for both players, an evaluation bar and a graph of the game.
 - **Best move** replaces the last move with the one Stockfish prefers.
@@ -38,7 +39,7 @@ The Windows app runs the full Stockfish. The website, Android and iPhone use a s
 
 Close, but not the same. Chess.com does not publish its formulas.
 
-- **Accuracy** is fitted to 546 public games that carry Chess.com's own numbers. On games left out of the fit it is 3 points away on average, and within 2 points almost half of the time. The rest looks random from the outside, so no formula can promise an exact match.
+- **Accuracy** is fitted to 546 public games that carry Chess.com's own numbers. On games left out of the fit it is 3 points away on average, and closer to 4 in beginners' games and sharp openings. The two engines never see every position the same way, so no formula can promise an exact match.
 - **Excellent to Blunder** use the limits Chess.com has published.
 - **Brilliant** is a sacrifice that is the engine's first choice, clearly better than the second, in a game that is not already won. Stronger players need a bigger difference, and a sacrifice won back right away does not count.
 - **Tricky** is a Good or Inaccuracy move that sacrifices or threatens something and leaves the opponent one good answer.

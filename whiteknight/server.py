@@ -110,6 +110,7 @@ class Handler(BaseHTTPRequestHandler):
         depth = int(data["depth"])
         if depth not in DEPTHS:
             return self._json({"error": "Unsupported depth."}, 400)
+        jobs = [(str(fen), 2 if int(lines) == 2 else 1) for fen, lines in data["jobs"]]
         pool = self.server.pool  # fails here, before the stream starts, when Stockfish is missing
         gone = threading.Event()
         self.send_response(200)
@@ -127,7 +128,7 @@ class Handler(BaseHTTPRequestHandler):
                 gone.set()
 
         try:
-            pool.analyse_many(data["fens"], search_limit(depth), on_done=lambda i, e: write({"index": i, "eval": e}),
+            pool.analyse_many(jobs, search_limit(depth), on_done=lambda i, e: write({"index": i, "eval": e}),
                               cancelled=gone.is_set)
         except Cancelled:
             pass
