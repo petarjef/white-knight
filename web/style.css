@@ -46,8 +46,9 @@ h1:focus { outline: none; }
 
 /* Finding a player */
 .home { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(22rem, 1fr); }
-.home-board { background: url(assets/squares.webp) center / cover; display: grid; place-items: center; overflow: hidden; box-shadow: inset -14px 0 22px -14px #0009; }
-.home-board img { height: min(84vh, 56rem); width: auto; max-width: 78%; object-fit: contain; filter: drop-shadow(1.2rem 1rem 1.1rem #1d0f0699); }
+/* The scene is 240 by 150 pixels, shown at whole multiples so its pixels stay square. */
+.home-scene { background: #26405c url(assets/scene.png) 50% 57% / 1920px 1200px no-repeat; image-rendering: pixelated; }
+@media (min-width: 2400px), (min-height: 1200px) { .home-scene { background-size: 2880px 1800px; } }
 .home-form { align-self: center; padding: 2rem clamp(1.5rem, 5vw, 5rem); max-width: 36rem; display: grid; gap: 1.4rem; }
 .home-form h1 { font-size: clamp(2.3rem, 4.3vw, 3.7rem); font-weight: 800; line-height: 1; letter-spacing: -.035em; }
 #pitch { color: var(--muted); font-size: 1.05rem; max-width: 28em; }
@@ -187,8 +188,7 @@ progress::-moz-progress-bar { background: var(--maple); }
 
 @media (max-width: 900px) {
   .home { grid-template-columns: 1fr; grid-template-rows: 38vh auto; }
-  .home-board { box-shadow: none; }
-  .home-board img { height: 34vh; }
+  .home-scene { background-size: 720px 450px; }
   .home-form { justify-self: center; width: 100%; }
   .game { grid-template-columns: auto 1fr auto; gap: .1rem .7rem; }
   .game .result { grid-column: 2; }

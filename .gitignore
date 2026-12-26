@@ -7,3 +7,6 @@ site/
 # Stockfish itself: download it from stockfishchess.org
 engine/
 stockfish*.zip
+
+# Logo sketches
+pixel-art/

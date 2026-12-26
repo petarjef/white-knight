@@ -1,9 +1,8 @@
-"""Draw the wooden board, the logo, the icons and the pieces in web/assets.
+"""Draw the wooden board and the pieces in web/assets. The logo has its own script, build_logo.py.
 
     python tools/build_assets.py
 
-The wood colours are sampled from the project's board picture; the knight is
-web/assets/knight-original.png. Pieces are Colin M.L. Burnett's set, as shipped
+The wood colours are sampled from the project's board picture. Pieces are Colin M.L. Burnett's set, as shipped
 with python-chess, recoloured to ivory and ebony.
 """
 import re
@@ -11,7 +10,7 @@ from pathlib import Path
 
 import chess.svg
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image
 
 ASSETS = Path(__file__).resolve().parent.parent / "web" / "assets"
 WOOD = {"light": ((178, 148, 108), (203, 176, 138)), "dark": ((94, 65, 44), (136, 98, 69))}
@@ -43,22 +42,6 @@ def board(squares: int, size: int) -> Image.Image:
     return image
 
 
-def logo(knight: Image.Image, size: int = 1024) -> Image.Image:
-    """The knight standing in the middle of four squares."""
-    tile = board(2, size // 2).convert("RGBA")
-    height = int(size * 0.86)
-    figure = knight.resize((round(knight.width * height / knight.height), height), Image.Resampling.LANCZOS)
-    x, y = (size - figure.width) // 2, int(size * 0.065)
-    shadow = Image.new("RGBA", tile.size)
-    shadow.paste((30, 17, 8, 170), (x + size // 40, y + size // 60), figure.getchannel("A"))
-    tile = Image.alpha_composite(tile, shadow.filter(ImageFilter.GaussianBlur(size // 45)))
-    tile.alpha_composite(figure, (x, y))
-    mask = Image.new("L", tile.size)
-    ImageDraw.Draw(mask).rounded_rectangle((0, 0, size - 1, size - 1), size // 7, fill=255)
-    tile.putalpha(mask)
-    return tile
-
-
 def pieces() -> None:
     folder = ASSETS / "pieces"
     folder.mkdir(exist_ok=True)
@@ -75,16 +58,7 @@ def pieces() -> None:
 
 
 def main() -> None:
-    knight = Image.open(ASSETS / "knight-original.png").convert("RGBA")
-    knight = knight.crop(knight.getchannel("A").getbbox())
     board(8, 160).save(ASSETS / "board.webp", quality=82)
-    board(2, 480).save(ASSETS / "squares.webp", quality=80)
-    knight.resize((round(knight.width * 900 / knight.height), 900), Image.Resampling.LANCZOS).save(
-        ASSETS / "knight.webp", quality=88)
-    mark = logo(knight)
-    mark.resize((512, 512), Image.Resampling.LANCZOS).save(ASSETS / "logo.webp", quality=88)
-    mark.resize((180, 180), Image.Resampling.LANCZOS).save(ASSETS / "icon.png")
-    mark.save(ASSETS / "icon.ico", sizes=[(s, s) for s in (16, 32, 48, 64, 128, 256)])
     pieces()
 
 
