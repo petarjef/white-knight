@@ -1,7 +1,7 @@
 // The first two screens: finding a player and choosing a game.
-import { backend, isDesktop, isWebsite } from "./backend.js?v=0fa9daee21";
-import { leaveReview, openReview } from "./review.js?v=0fa9daee21";
-import { loadPlayer, savePlayer } from "./store.js?v=0fa9daee21";
+import { backend, isDesktop, isWebsite } from "./backend.js?v=d4d131019f";
+import { leaveReview, openReview } from "./review.js?v=d4d131019f";
+import { loadPlayer, savePlayer } from "./store.js?v=d4d131019f";
 
 const $ = (id) => document.getElementById(id);
 const SITES = { chesscom: "Chess.com", lichess: "Lichess" };
@@ -176,5 +176,5 @@ function offerApp() {
 
 if (isWebsite) {
   if (!matchMedia("(display-mode: standalone)").matches && !navigator.standalone) offerApp();
-  navigator.serviceWorker?.register("sw.js?v=0fa9daee21").catch((error) => console.warn("Offline copy unavailable:", error));
+  navigator.serviceWorker?.register("sw.js?v=d4d131019f").catch((error) => console.warn("Offline copy unavailable:", error));
 }

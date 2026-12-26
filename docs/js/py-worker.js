@@ -4,7 +4,7 @@ import { loadPyodide } from "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyod
 const ready = (async () => {
   const [python, archive] = await Promise.all([
     loadPyodide(),
-    fetch(new URL("../core.zip?v=0fa9daee21", import.meta.url)).then((response) => {
+    fetch(new URL("../core.zip?v=d4d131019f", import.meta.url)).then((response) => {
       if (!response.ok) throw new Error(`core.zip: ${response.status}`);
       return response.arrayBuffer();
     }),

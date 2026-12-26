@@ -10,7 +10,7 @@
 // positions, so they find the same moves and the same numbers. On the web it is large, so preview()
 // gives a first impression with a small one while the browser gets it.
 
-import { loadCrashes, saveCrashes } from "./store.js?v=0fa9daee21";
+import { loadCrashes, saveCrashes } from "./store.js?v=d4d131019f";
 
 export const isDesktop = window.WHITE_KNIGHT === "desktop";
 export const isWebsite = window.WHITE_KNIGHT === "web";
@@ -78,6 +78,7 @@ const mostNodes = (depth) => (depth <= 12 ? 300_000 : depth <= 16 ? 1_500_000 : 
 
 const SILENT = 90; // seconds without a word before Stockfish counts as stuck
 
+export const NO_ROOM = "This device does not have enough memory for the full Stockfish.";
 const SMALL = "vendor/stockfish/stockfish-19-lite-single.js";
 const FULL = "vendor/stockfish/stockfish-19-single.js";
 const PARTS = ["vendor/stockfish/stockfish-19-single-1.bin", "vendor/stockfish/stockfish-19-single-2.bin"];
@@ -266,7 +267,7 @@ class Web {
   }
 
   startPython() {
-    const worker = new Worker(new URL("./py-worker.js?v=0fa9daee21", import.meta.url), { type: "module" });
+    const worker = new Worker(new URL("./py-worker.js?v=d4d131019f", import.meta.url), { type: "module" });
     const failAll = (message) => {
       for (const { reject } of this.waiting.values()) reject(new Error(message));
       this.waiting.clear();
@@ -309,8 +310,11 @@ class Web {
   }
 
   fetchFull() {
-    const download = fetchFull((bytes, all) => this.onDownload?.(bytes, all));
-    download.catch(() => { this.download = null; });
+    const download = fetchFull((bytes, all) => this.onDownload?.(bytes, all)).catch((error) => {
+      this.download = null;
+      throw new Error("The full Stockfish could not be downloaded.", { cause: error });
+    });
+    download.catch(() => {}); // whoever needs it hears about it
     return download;
   }
 
@@ -324,7 +328,7 @@ class Web {
   }
 
   async startFull() {
-    if (this.limited) throw new Error("This device does not have enough memory for the full Stockfish.");
+    if (this.limited) throw new Error(NO_ROOM);
     const address = await (this.download ??= this.fetchFull());
     this.small?.close();
     this.survived = watchForCrash();

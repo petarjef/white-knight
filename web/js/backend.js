@@ -78,6 +78,7 @@ const mostNodes = (depth) => (depth <= 12 ? 300_000 : depth <= 16 ? 1_500_000 : 
 
 const SILENT = 90; // seconds without a word before Stockfish counts as stuck
 
+export const NO_ROOM = "This device does not have enough memory for the full Stockfish.";
 const SMALL = "vendor/stockfish/stockfish-19-lite-single.js";
 const FULL = "vendor/stockfish/stockfish-19-single.js";
 const PARTS = ["vendor/stockfish/stockfish-19-single-1.bin", "vendor/stockfish/stockfish-19-single-2.bin"];
@@ -309,8 +310,11 @@ class Web {
   }
 
   fetchFull() {
-    const download = fetchFull((bytes, all) => this.onDownload?.(bytes, all));
-    download.catch(() => { this.download = null; });
+    const download = fetchFull((bytes, all) => this.onDownload?.(bytes, all)).catch((error) => {
+      this.download = null;
+      throw new Error("The full Stockfish could not be downloaded.", { cause: error });
+    });
+    download.catch(() => {}); // whoever needs it hears about it
     return download;
   }
 
@@ -324,7 +328,7 @@ class Web {
   }
 
   async startFull() {
-    if (this.limited) throw new Error("This device does not have enough memory for the full Stockfish.");
+    if (this.limited) throw new Error(NO_ROOM);
     const address = await (this.download ??= this.fetchFull());
     this.small?.close();
     this.survived = watchForCrash();

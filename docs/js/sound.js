@@ -1,5 +1,5 @@
 // Wooden knocks for moves. Loaded after the first click, because browsers keep pages silent until then.
-import { loadSound, saveSound } from "./store.js?v=0fa9daee21";
+import { loadSound, saveSound } from "./store.js?v=d4d131019f";
 
 const FILES = { move: ["move-1", "move-2", "move-3"], capture: ["capture"], castle: ["castle"] };
 const LANDS = 0.07; // the piece slides first, then touches the board

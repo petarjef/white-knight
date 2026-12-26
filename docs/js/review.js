@@ -1,10 +1,10 @@
 // The review screen. The game's own moves, accuracy and counts never change here; moves the
 // player tries out live in `side`, a separate line that Resume throws away.
-import { backend } from "./backend.js?v=0fa9daee21";
-import { Board } from "./board.js?v=0fa9daee21";
-import { LABELS, badge } from "./labels.js?v=0fa9daee21";
-import { play, soundOn, toggleSound } from "./sound.js?v=0fa9daee21";
-import { loadEvals, saveEvals } from "./store.js?v=0fa9daee21";
+import { NO_ROOM, backend } from "./backend.js?v=d4d131019f";
+import { Board } from "./board.js?v=d4d131019f";
+import { LABELS, badge } from "./labels.js?v=d4d131019f";
+import { play, soundOn, toggleSound } from "./sound.js?v=d4d131019f";
+import { loadEvals, saveEvals } from "./store.js?v=d4d131019f";
 
 const $ = (id) => document.getElementById(id);
 const escape = (value) => String(value).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -61,9 +61,22 @@ export async function openReview(game) {
       const report = await backend.core("review", { pgn: game.pgn, evals });
       if (ticket === opened) showReport(game, report, known);
     };
-    const slot = () => (backend.problem || backend.limited ? `${DEPTH}-small` : DEPTH);
-    const saved = loadEvals(game.id, slot());
-    if (saved?.length === fens.length) return await show(saved, fens.map((fen, i) => [fen, saved[i]]));
+    const checking = (text, part = null) => {
+      if (ticket !== opened) return;
+      $("checking").hidden = false;
+      $("checking-bar").hidden = part === null;
+      $("checking-bar").value = part ?? 0;
+      $("checking-text").textContent = text;
+    };
+    // Set only where the full Stockfish can never run. A failed download gets another chance next time.
+    const slot = backend.limited ? `${DEPTH}-small` : DEPTH;
+    const smaller = (why) => checking(`${why} A smaller one did this review, so some moves can differ from the app.`);
+    const saved = loadEvals(game.id, slot);
+    if (saved?.length === fens.length) {
+      await show(saved, fens.map((fen, i) => [fen, saved[i]]));
+      if (backend.limited) smaller(NO_ROOM);
+      return;
+    }
 
     // A first look at every position gives a report within seconds. The full search then goes over it.
     let done = 0;
@@ -79,13 +92,6 @@ export async function openReview(game) {
     await show(evals, []);
     if (ticket !== opened) return;
     const owner = state;
-    const checking = (text, part) => {
-      if (ticket !== opened) return;
-      $("checking").hidden = false;
-      $("checking-bar").hidden = part === null;
-      $("checking-bar").value = part ?? 0;
-      $("checking-text").textContent = text;
-    };
     try {
       if (backend.preview) {
         // The full Stockfish starts over, so that the website ends with exactly the review the app gives.
@@ -108,13 +114,13 @@ export async function openReview(game) {
         deeper();
       }, signal);
     } catch (error) {
-      checking(`${error.message} This review is from a first look only.`, null);
+      checking(`${error.message} This review is from a first look only.`);
       return;
     }
     if (ticket !== opened) return;
-    saveEvals(game.id, slot(), evals);
+    if (!backend.problem || backend.limited) saveEvals(game.id, slot, evals);
     await show(evals, fens.map((fen, i) => [fen, evals[i]]));
-    if (backend.problem) checking(`${backend.problem} A smaller one did this review, so some moves can differ from the app.`, null);
+    if (backend.problem) smaller(backend.problem);
   } catch (error) {
     if (ticket !== opened || error.name === "AbortError") return;
     $("progress").hidden = true;
