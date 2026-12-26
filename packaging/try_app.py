@@ -5,7 +5,9 @@
 import json
 import subprocess
 import sys
+import tempfile
 import time
+import traceback
 import urllib.request
 
 URL = "http://127.0.0.1:51973"
@@ -20,7 +22,8 @@ def ask(path, data=None):
 
 
 def check(command):
-    app = subprocess.Popen(command)
+    log = tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace")
+    app = subprocess.Popen(command, stdout=log, stderr=log)
     try:
         for _ in range(60):
             assert app.poll() is None, f"The app closed by itself with code {app.returncode}"
@@ -37,8 +40,13 @@ def check(command):
         assert "ok" in json.loads(ask("/api/core/position", {"fen": START}))
         time.sleep(4)
         assert app.poll() is None, "The window did not stay open"
+    except Exception:
+        log.seek(0)
+        said = f"{command[1:]} {traceback.format_exc()[-500:]} The app said: {log.read()[-900:]}"
+        print("::error::" + said.replace("\n", " | "))
+        sys.exit(1)
     finally:
-        app.terminate()
+        app.kill()
         app.wait(20)
 
 

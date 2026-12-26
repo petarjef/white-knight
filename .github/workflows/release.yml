@@ -42,6 +42,7 @@ jobs:
 
   mac:
     strategy:
+      fail-fast: false
       matrix:
         include:
           - { runner: macos-latest, chip: Apple-Silicon }
@@ -60,6 +61,7 @@ jobs:
           tar -xzf stockfish.tar.gz -C unpacked
           cp "$(find unpacked -type f -name 'stockfish*' -size +20M | head -1)" engine/stockfish
           chmod +x engine/stockfish
+          printf "uci\nquit\n" | engine/stockfish | tail -1
       - run: pyinstaller --noconfirm packaging/whiteknight.spec
       - run: python packaging/try_app.py "dist/White Knight.app/Contents/MacOS/White Knight"
       - name: Make the disk image
@@ -75,7 +77,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: "17" }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.14.3" }

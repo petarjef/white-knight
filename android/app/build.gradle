@@ -36,14 +36,14 @@ dependencies { implementation "androidx.webkit:webkit:1.12.1" }
 
 // The app is the built website, with runtime.js telling it where it runs.
 def site = tasks.register("site") {
-    def from = new File(rootDir, "../docs")
-    def to = layout.buildDirectory.dir("site/site").get().asFile
-    inputs.dir from
-    outputs.dir to
+    def website = new File(rootDir, "../docs")
+    def packed = layout.buildDirectory.dir("site/site").get().asFile
+    inputs.dir website
+    outputs.dir packed
     doLast {
-        delete to
-        copy { from(from); into(to); exclude "sw.js" }
-        new File(to, "js/runtime.js").text = 'window.WHITE_KNIGHT = "android";\n'
+        project.delete packed
+        project.copy { from website; into packed; exclude "sw.js" }
+        new File(packed, "js/runtime.js").text = 'window.WHITE_KNIGHT = "android";\n'
     }
 }
 preBuild.dependsOn site
