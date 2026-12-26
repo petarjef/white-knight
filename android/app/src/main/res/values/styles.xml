@@ -1,0 +1,8 @@
+<resources>
+    <color name="felt">#22323F</color>
+    <style name="Plain" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/felt</item>
+        <item name="android:statusBarColor">@color/felt</item>
+        <item name="android:navigationBarColor">@color/felt</item>
+    </style>
+</resources>

@@ -5,6 +5,7 @@
 // fetchGames(source, username, speed), core(name, args), analyse(fens, depth, onResult, signal)
 
 export const isDesktop = window.WHITE_KNIGHT === "desktop";
+export const isWebsite = window.WHITE_KNIGHT === "web";
 
 const MONTHS = 120; // how far back to look on Chess.com, in months with games
 // Chess.com counts everything under three minutes as bullet, so ultraBullet belongs there too.
@@ -110,7 +111,7 @@ class Web {
   }
 
   startPython() {
-    const worker = new Worker(new URL("./py-worker.js?v=53206d95ee", import.meta.url), { type: "module" });
+    const worker = new Worker(new URL("./py-worker.js?v=ad6054e751", import.meta.url), { type: "module" });
     const failAll = (message) => {
       for (const { reject } of this.waiting.values()) reject(new Error(message));
       this.waiting.clear();

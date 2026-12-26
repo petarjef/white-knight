@@ -1,0 +1,121 @@
+# A tag such as v1.1.0 builds the apps, tries each one and publishes them together.
+name: Apps
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  STOCKFISH: https://github.com/official-stockfish/Stockfish/releases/download/sf_19
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: pip install -r requirements.txt pyinstaller
+      - name: Get Stockfish
+        run: |
+          curl -fsSL -o stockfish.zip $STOCKFISH/stockfish-windows-x86-64-universal.zip
+          echo "3c8bf1f9ea66a09350a40df4f632288285ac206d99f33ab5842c408fc30b48a7  stockfish.zip" | sha256sum -c
+          python -c "from whiteknight.engine import find_engine; print(find_engine())"
+      - run: pyinstaller --noconfirm packaging/whiteknight.spec
+      - name: Make the installer
+        run: |
+          choco install innosetup --no-progress -y > /dev/null
+          VERSION=$(python -c "import whiteknight; print(whiteknight.__version__)")
+          MSYS_NO_PATHCONV=1 "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" /Q "/DVersion=$VERSION" 'packaging\windows.iss'
+      - name: Install it and try it
+        shell: pwsh
+        run: |
+          Start-Process dist\White-Knight-Windows.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES' -Wait
+          python packaging/try_app.py "$env:LOCALAPPDATA\Programs\White Knight\White Knight.exe"
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: dist/White-Knight-Windows.exe, if-no-files-found: error }
+
+  mac:
+    strategy:
+      matrix:
+        include:
+          - { runner: macos-latest, chip: Apple-Silicon }
+          - { runner: macos-15-intel, chip: Intel }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: pip install -r requirements.txt pyinstaller pillow
+      - name: Get Stockfish
+        run: |
+          curl -fsSL -o stockfish.tar.gz $STOCKFISH/stockfish-macos-universal.tar.gz
+          echo "a1f0e3bcc5a6927a11fe6fc8e54a779754645f3c2bae2cf13420fd1957adaa77  stockfish.tar.gz" | shasum -a 256 -c
+          mkdir unpacked engine
+          tar -xzf stockfish.tar.gz -C unpacked
+          cp "$(find unpacked -type f -name 'stockfish*' -size +20M | head -1)" engine/stockfish
+          chmod +x engine/stockfish
+      - run: pyinstaller --noconfirm packaging/whiteknight.spec
+      - run: python packaging/try_app.py "dist/White Knight.app/Contents/MacOS/White Knight"
+      - name: Make the disk image
+        run: |
+          mkdir image
+          cp -R "dist/White Knight.app" image/
+          ln -s /Applications image/Applications
+          hdiutil create -volname "White Knight" -srcfolder image -format UDZO "White-Knight-Mac-${{ matrix.chip }}.dmg"
+      - uses: actions/upload-artifact@v4
+        with: { name: "mac-${{ matrix.chip }}", path: "*.dmg", if-no-files-found: error }
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.14.3" }
+      - name: Build
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE" ]; then
+            echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/release.jks"
+            export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/release.jks"
+          fi
+          gradle -p android assembleRelease --console=plain > build.txt 2>&1 || {
+            echo "::error::$(grep -E 'error:|wrong|Could not|FAILED|>' build.txt | head -12 | tr '\n' '|')"; exit 1; }
+          cp android/app/build/outputs/apk/release/app-release.apk White-Knight-Android.apk
+      - name: Let the emulator use the processor directly
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Try it on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          script: python3 packaging/try_android.py White-Knight-Android.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: android, path: White-Knight-Android.apk, if-no-files-found: error }
+
+  publish:
+    needs: [windows, mac, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: files, merge-multiple: true }
+      - run: gh release create "$GITHUB_REF_NAME" files/* --title "White Knight ${GITHUB_REF_NAME#v}" --notes-file packaging/notes.md
+        env:
+          GH_TOKEN: ${{ github.token }}

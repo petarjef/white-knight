@@ -9,9 +9,13 @@
 <link rel="icon" sizes="32x32" href="assets/icon-32.png">
 <link rel="icon" sizes="192x192" href="assets/icon.png">
 <link rel="apple-touch-icon" href="assets/icon.png">
-<link rel="stylesheet" href="style.css?v=53206d95ee">
-<script src="js/runtime.js?v=53206d95ee"></script>
-<script type="module" src="js/app.js?v=53206d95ee"></script>
+<link rel="manifest" href="app.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="White Knight">
+<link rel="stylesheet" href="style.css?v=ad6054e751">
+<script src="js/runtime.js?v=ad6054e751"></script>
+<script type="module" src="js/app.js?v=ad6054e751"></script>
 </head>
 <body>
 
@@ -37,31 +41,23 @@
     </fieldset>
     <button class="primary" id="get" type="submit">Get my last 20 games</button>
     <p id="home-status" class="status" role="status"></p>
+    <p id="get-app" class="get-app" hidden></p>
   </form>
 </main>
 
 <main id="games" class="games" hidden>
   <header class="bar">
+    <button class="back" data-back><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 5.500L8 12l6.500 6.500" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/></svg>Back</button>
     <button class="brand" data-home><img src="assets/icon.png" alt="" width="40" height="40">White Knight</button>
-    <button class="quiet" data-home>Change player</button>
   </header>
-  <div class="games-head">
-    <h1 id="games-title" tabindex="-1"></h1>
-    <label class="depth">Analysis
-      <select id="depth">
-        <option value="12">Quick</option>
-        <option value="16" selected>Standard</option>
-        <option value="20">Deep</option>
-      </select>
-    </label>
-  </div>
+  <h1 id="games-title" tabindex="-1"></h1>
   <ul id="game-list"></ul>
 </main>
 
 <main id="review" class="review" hidden>
   <header class="bar">
+    <button class="back" data-back><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 5.500L8 12l6.500 6.500" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/></svg>Back</button>
     <button class="brand" data-home><img src="assets/icon.png" alt="" width="40" height="40">White Knight</button>
-    <button class="quiet" id="to-games">All games</button>
   </header>
 
   <section class="table" aria-label="Board">

@@ -1,28 +1,59 @@
-<img src="web/assets/logo.webp" alt="" width="120">
+<p align="center"><img src="web/assets/logo.webp" alt="White Knight logo" width="140"></p>
 
-# White Knight
+<h1 align="center">White Knight</h1>
 
-Free game review for your latest Chess.com and Lichess games, with no account and no paywall. It runs on Stockfish 19.
+<p align="center">Free game review for your Chess.com and Lichess games.<br>No account, no paywall, powered by Stockfish 19.</p>
 
-- Pick Chess.com or Lichess, type a username and get the last 20 games: all of them, or only rapid, blitz or bullet.
-- Every move is labelled: Brilliant, Great, Tricky, Best, Excellent, Good, Book, Inaccuracy, Mistake, Miss or Blunder.
-- Accuracy and estimated Elo for both players, an evaluation bar and a graph of the whole game.
+![A reviewed game in White Knight](.github/review.jpg)
+
+## Download
+
+| Device | Get it |
+| --- | --- |
+| Windows 10 or 11 | [White-Knight-Windows.exe](https://github.com/petarjef/white-knight/releases/latest/download/White-Knight-Windows.exe) |
+| Mac, M1 chip or newer | [White-Knight-Mac-Apple-Silicon.dmg](https://github.com/petarjef/white-knight/releases/latest/download/White-Knight-Mac-Apple-Silicon.dmg) |
+| Mac, Intel chip | [White-Knight-Mac-Intel.dmg](https://github.com/petarjef/white-knight/releases/latest/download/White-Knight-Mac-Intel.dmg) |
+| Android 8 or newer | [White-Knight-Android.apk](https://github.com/petarjef/white-knight/releases/latest/download/White-Knight-Android.apk) |
+| iPhone and iPad | Open [the website](https://petarjef.github.io/white-knight/) in Safari, tap **Share**, then **Add to Home Screen** |
+
+Don't want to install anything? Use it at [petarjef.github.io/white-knight](https://petarjef.github.io/white-knight/).
+
+### The first time you open it
+
+The apps are free and not signed with a paid certificate, so your device asks once whether you trust them.
+
+- **Windows:** choose **More info**, then **Run anyway**.
+- **Mac:** drag the app to Applications and open it. When it is blocked, go to **System Settings**, **Privacy & Security**, and choose **Open Anyway**.
+- **Android:** allow your browser to install apps when it asks.
+
+## What it does
+
+- Gets your last 20 games: all of them, or only rapid, blitz or bullet.
+- Labels every move: Brilliant, Great, Tricky, Best, Excellent, Good, Book, Inaccuracy, Mistake, Miss or Blunder.
+- Shows accuracy and estimated Elo for both players, an evaluation bar and a graph of the game.
 - **Best move** replaces the last move with the one Stockfish prefers.
-- Move any piece at any point to test your own idea. Accuracy and move counts stay as they were in the game.
-- Pieces land with a wooden knock. The speaker button or the M key turns it off.
-- **Resume** takes you back to where you left the game.
+- Lets you move any piece at any point to try your own idea. **Resume** takes you back to the game, and its accuracy and counts never change.
 
-There are two versions with the same features: a Python app for your computer and a website on GitHub Pages.
+The Windows and Mac apps run the full Stockfish. The website, Android and iPhone use a smaller one inside the browser, which is weaker and takes longer.
 
-## The app
+## How close is it to Chess.com?
 
-You need Python 3.11 or newer and Stockfish 19.
+Close, but not the same. Chess.com does not publish its formulas.
 
-1. Download this repository.
-2. Download Stockfish from [stockfishchess.org/download](https://stockfishchess.org/download/) and put the zip in this folder. The app unpacks it by itself.
-3. Double-click `White Knight.bat`. The first start sets everything up and takes a little longer.
+- **Accuracy** is fitted to 126 public games that carry Chess.com's own number. On games left out of the fit it is 4.2 points away on average. The Lichess formula is 7.4 points away on the same games.
+- **Excellent to Blunder** use the limits Chess.com has published.
+- **Brilliant** is a sacrifice that is the engine's first choice, clearly better than the second, in a game that is not already won. Stronger players need a bigger difference, and a sacrifice won back right away does not count.
+- **Tricky** is a Good or Inaccuracy move that sacrifices or threatens something and leaves the opponent one good answer.
+- **Estimated Elo** starts from the player's rating and moves with their accuracy and the result. It is set on a single reviewed game, so treat it as a rough guess.
 
-On macOS or Linux, install Stockfish so that `stockfish` works in a terminal, then:
+The same game always gets the same review in the same version. The apps and the website can differ on some moves.
+
+<details>
+<summary><strong>For developers</strong></summary>
+
+### Run it from the code
+
+You need Python 3.11 or newer and [Stockfish](https://stockfishchess.org/download/). On Windows, put the Stockfish zip in this folder and double-click `White Knight.bat`. On macOS or Linux, install Stockfish so that `stockfish` works in a terminal, then:
 
 ```
 python3 -m venv .venv
@@ -30,26 +61,9 @@ python3 -m venv .venv
 .venv/bin/python -m whiteknight
 ```
 
-Add `--browser` to open it in your browser instead of a window. Set `STOCKFISH_PATH` to use a particular Stockfish.
+`--browser` opens it in your browser instead of a window. `STOCKFISH_PATH` picks a particular Stockfish.
 
-## The website
-
-Open it at [petarjef.github.io/white-knight](https://petarjef.github.io/white-knight/). GitHub Pages publishes the `docs` folder of the `main` branch.
-
-The site runs the same Python code in your browser through [Pyodide](https://pyodide.org), with a smaller build of Stockfish 19. That build is weaker and slower than the one on your computer. In a test on 30 games, its accuracy was just as close to Chess.com's, but about 3 in 10 move labels differed from the app's. Within one version, the same game always gets the same review.
-
-## How close is it to Chess.com?
-
-Chess.com does not publish its accuracy formula, but it does publish the accuracy of reviewed games. White Knight's formula is fitted to 126 such games, by players rated from about 100 to 3100. On games left out of the fit, it is 4.2 points away from Chess.com's number on average. The Lichess formula is 7.4 points away on the same games.
-
-Labels from Excellent to Blunder use the expected-points limits Chess.com has published. Brilliant, Great, Tricky and Miss follow its descriptions, since the exact rules are not public:
-
-- **Brilliant** is a sacrifice that is the engine's first choice, clearly better than the second, in a game that is not already won. The stronger the player, the bigger that difference must be, and a sacrifice won back right away does not count.
-- **Tricky** is a Good or Inaccuracy move that sacrifices or threatens something and leaves the opponent one good answer.
-
-The estimated Elo starts from the player's rating and moves with how far their accuracy is from what is usual at that rating, and with the result. Chess.com's formula is not public either, and ours is set on a single reviewed game, so treat it as a rough guess.
-
-## Working on it
+### Test and build
 
 ```
 python -m pip install -r requirements.txt pytest
@@ -57,13 +71,21 @@ python -m pytest
 python tools/build_site.py    # builds the website into docs/
 ```
 
+GitHub Pages publishes `docs` from the `main` branch. A tag such as `v1.1.0` makes GitHub build the apps, try each one and publish them as a release.
+
 | Folder | What it holds |
 | --- | --- |
-| `whiteknight/core` | Review logic, shared by the app and the website |
-| `whiteknight` | The app: window, local server, Stockfish, game download |
-| `web` | The interface, shared by both |
+| `whiteknight/core` | Review logic, shared by every version |
+| `whiteknight` | The computer app: window, local server, Stockfish, game download |
+| `web` | The interface, shared by every version |
 | `docs` | The built website. Do not edit it by hand, run `tools/build_site.py` |
-| `tools` | Scripts that build the website, the images and the opening list |
+| `android` | The Android app, which carries the website inside it |
+| `packaging` | What turns the code into Windows and Mac apps, and the checks for all of them |
+| `tools` | Scripts that make the website, images, sounds and opening list |
+
+The website runs the same Python code through [Pyodide](https://pyodide.org).
+
+</details>
 
 ## Licence and credits
 

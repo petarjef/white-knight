@@ -27,6 +27,7 @@ function drawSoundButton() {
 drawSoundButton();
 
 const board = new Board($("board"), (uci) => tryMove(uci));
+const DEPTH = 20;
 let state = null; // { game, report, ply, side, evals, depth }
 let running = null;
 let opened = 0;
@@ -34,7 +35,8 @@ let heard = null; // the position last shown, so that only real moves make a sou
 
 // ---- opening a game -------------------------------------------------------
 
-export async function openReview(game, depth) {
+export async function openReview(game) {
+  const depth = DEPTH;
   leaveReview();
   const ticket = ++opened;
   const signal = (running = new AbortController()).signal;

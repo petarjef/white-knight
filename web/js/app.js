@@ -1,24 +1,42 @@
 // The first two screens: finding a player and choosing a game.
-import { backend, isDesktop } from "./backend.js";
+import { backend, isDesktop, isWebsite } from "./backend.js";
 import { leaveReview, openReview } from "./review.js";
 import { loadPlayer, savePlayer } from "./store.js";
 
 const $ = (id) => document.getElementById(id);
 const SITES = { chesscom: "Chess.com", lichess: "Lichess" };
 const SPEEDS = ["all", "rapid", "blitz", "bullet"];
-const player = { source: "chesscom", username: "", speed: "all", depth: 16, ...loadPlayer() };
+const player = { source: "chesscom", username: "", speed: "all", ...loadPlayer() };
 let games = [];
 
+// Each screen is a step in the browser's history, so its own Back button and the phone's work too.
+const SCREENS = ["home", "games", "review"];
+let current = "home";
+
 function show(screen) {
-  for (const id of ["home", "games", "review"]) $(id).hidden = id !== screen;
+  for (const id of SCREENS) $(id).hidden = id !== screen;
   if (screen !== "review") leaveReview();
+  current = screen;
   scrollTo(0, 0);
 }
 
+function go(screen, game) {
+  history.pushState({ screen, game }, "");
+  show(screen);
+}
+
+const goBack = (steps = 1) => history.go(-steps);
+
+addEventListener("popstate", ({ state }) => {
+  const screen = games.length ? state?.screen ?? "home" : "home";
+  show(screen);
+  if (screen === "review") openReview(games[state.game] ?? games[0]);
+});
+history.replaceState({ screen: "home" }, "");
+
 $("pitch").textContent = `Free review of your latest games, with no account. Stockfish 19 runs ${
-  isDesktop ? "on this computer" : "right here in your browser"}.`;
+  isDesktop ? "on this computer" : isWebsite ? "right here in your browser" : "on this phone"}.`;
 $("username").value = player.username;
-$("depth").value = player.depth;
 document.querySelector(`input[name=source][value=${player.source === "lichess" ? "lichess" : "chesscom"}]`).checked = true;
 if (!SPEEDS.includes(player.speed)) player.speed = "all";
 document.querySelector(`input[name=speed][value=${player.speed}]`).checked = true;
@@ -31,10 +49,6 @@ for (const option of document.querySelectorAll("input[name=speed]")) {
     nameButton();
   };
 }
-$("depth").onchange = () => {
-  player.depth = Number($("depth").value);
-  savePlayer(player);
-};
 
 $("find").onsubmit = async (event) => {
   event.preventDefault();
@@ -59,7 +73,7 @@ $("find").onsubmit = async (event) => {
     }
     status.textContent = "";
     listGames();
-    show("games");
+    go("games");
     $("games-title").focus();
   } catch (error) {
     status.textContent = error.message;
@@ -100,8 +114,34 @@ function listGames() {
 $("game-list").onclick = ({ target }) => {
   const button = target.closest("button");
   if (!button) return;
-  show("review");
-  openReview(games[button.dataset.index], player.depth);
+  go("review", Number(button.dataset.index));
+  openReview(games[button.dataset.index]);
 };
-for (const button of document.querySelectorAll("[data-home]")) button.onclick = () => show("home");
-$("to-games").onclick = $("cancel").onclick = () => show("games");
+for (const button of document.querySelectorAll("[data-home]")) button.onclick = () => goBack(SCREENS.indexOf(current));
+for (const button of document.querySelectorAll("[data-back]")) button.onclick = () => goBack();
+$("cancel").onclick = () => goBack();
+
+// ---- the website only: point to the apps, and work as one when added to a phone's home screen ----
+
+function offerApp() {
+  const box = $("get-app");
+  const link = (text, file) => {
+    const node = document.createElement("a");
+    node.href = `https://github.com/petarjef/white-knight/releases/latest${file ? `/download/${file}` : ""}`;
+    node.textContent = text;
+    return node;
+  };
+  const agent = navigator.userAgent;
+  if (/iPhone|iPad|iPod/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1)) {
+    box.textContent = "To use it as an app, tap Share and then Add to Home Screen.";
+  } else if (/Android/.test(agent)) box.append(link("Download the Android app", "White-Knight-Android.apk"));
+  else if (/Windows/.test(agent)) box.append(link("Download the Windows app", "White-Knight-Windows.exe"), " It is faster and stronger.");
+  else if (/Macintosh/.test(agent)) box.append(link("Download the Mac app"), " It is faster and stronger.");
+  else return;
+  box.hidden = false;
+}
+
+if (isWebsite) {
+  if (!matchMedia("(display-mode: standalone)").matches && !navigator.standalone) offerApp();
+  navigator.serviceWorker?.register("sw.js").catch((error) => console.warn("Offline copy unavailable:", error));
+}

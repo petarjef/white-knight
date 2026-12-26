@@ -5,6 +5,7 @@
 // fetchGames(source, username, speed), core(name, args), analyse(fens, depth, onResult, signal)
 
 export const isDesktop = window.WHITE_KNIGHT === "desktop";
+export const isWebsite = window.WHITE_KNIGHT === "web";
 
 const MONTHS = 120; // how far back to look on Chess.com, in months with games
 // Chess.com counts everything under three minutes as bullet, so ultraBullet belongs there too.

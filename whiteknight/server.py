@@ -14,7 +14,7 @@ from .engine import Cancelled, EngineError, EnginePool, search_limit
 WEB = Path(__file__).resolve().parent.parent / "web"
 PORT = 51973  # kept stable so the window remembers the username between runs
 DEPTHS = range(8, 27)
-TYPES = {".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2",
+TYPES = {".webmanifest": "application/manifest+json", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2",
          ".html": "text/html; charset=utf-8", ".webp": "image/webp"}
 
 

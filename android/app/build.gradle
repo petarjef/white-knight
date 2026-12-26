@@ -1,0 +1,49 @@
+plugins { id "com.android.application" }
+
+def project_toml = new File(rootDir, "../pyproject.toml").text
+def appVersion = (project_toml =~ /version = "(\d+)\.(\d+)\.(\d+)"/)[0]
+def keystore = System.getenv("ANDROID_KEYSTORE_FILE")
+
+android {
+    namespace "com.petarjef.whiteknight"
+    compileSdk 35
+    defaultConfig {
+        applicationId "com.petarjef.whiteknight"
+        minSdk 26
+        targetSdk 34
+        versionName "${appVersion[1]}.${appVersion[2]}.${appVersion[3]}"
+        versionCode appVersion[1].toInteger() * 10000 + appVersion[2].toInteger() * 100 + appVersion[3].toInteger()
+    }
+    signingConfigs {
+        if (keystore) release {
+            storeFile file(keystore)
+            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            keyAlias "whiteknight"
+            keyPassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+        }
+    }
+    buildTypes {
+        release { signingConfig keystore ? signingConfigs.release : signingConfigs.debug }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    sourceSets.main.assets.srcDirs = [layout.buildDirectory.dir("site").get().asFile]
+}
+
+dependencies { implementation "androidx.webkit:webkit:1.12.1" }
+
+// The app is the built website, with runtime.js telling it where it runs.
+def site = tasks.register("site") {
+    def from = new File(rootDir, "../docs")
+    def to = layout.buildDirectory.dir("site/site").get().asFile
+    inputs.dir from
+    outputs.dir to
+    doLast {
+        delete to
+        copy { from(from); into(to); exclude "sw.js" }
+        new File(to, "js/runtime.js").text = 'window.WHITE_KNIGHT = "android";\n'
+    }
+}
+preBuild.dependsOn site

@@ -244,6 +244,7 @@ def main():
     enlarge = lambda image, times: image.resize((image.width * times, image.height * times), Image.Resampling.NEAREST)
     enlarge(mark, 8).save(ASSETS / "logo.webp", lossless=True)
     enlarge(mark, 3).save(ASSETS / "icon.png", optimize=True)
+    enlarge(mark, 8).save(ASSETS / "icon-512.png", optimize=True)
     small.save(ASSETS / "icon-32.png", optimize=True)
     sizes = [enlarge(mark, 4), enlarge(mark, 2), mark, mark.resize((48, 48), Image.Resampling.BOX), small,
              small.resize((16, 16), Image.Resampling.BOX)]

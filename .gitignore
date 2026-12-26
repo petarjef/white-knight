@@ -9,3 +9,8 @@ stockfish*.zip
 
 # Logo sketches
 pixel-art/
+
+# Built apps
+build/
+dist/
+android/.gradle/

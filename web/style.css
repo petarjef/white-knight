@@ -65,16 +65,18 @@ h1:focus { outline: none; }
 .choice input:focus-visible + span { outline: 3px solid var(--maple); outline-offset: 2px; }
 .field input { display: block; width: 100%; margin-top: .4rem; padding: .75rem .9rem; font-size: 1.1rem; border: 2px solid var(--seam); border-radius: 6px; background: var(--felt-deep); }
 .home-form .primary { padding: .9rem; font-size: 1.05rem; }
+.get-app { color: var(--muted); font-size: .92rem; }
+.get-app a { color: var(--maple); font-weight: 600; }
 .status { min-height: 1.4em; color: var(--maple); }
 
 /* Choosing a game */
-.bar { display: flex; justify-content: space-between; align-items: center; }
+.bar { display: flex; align-items: center; gap: 1.1rem; }
+.back { display: flex; align-items: center; gap: .3rem; padding: .5rem 1rem .5rem .55rem; border-radius: 6px; background: var(--felt-raised, #2c3f4e); font-weight: 700; }
+.back:hover { background: var(--seam); }
+.back svg { width: 1.35rem; height: 1.35rem; }
 .brand { display: flex; align-items: center; gap: .7rem; font-weight: 800; font-size: 1.15rem; letter-spacing: -.02em; }
 .games { max-width: 66rem; margin: 0 auto; padding: 1.2rem 1.5rem 4rem; }
-.games-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 1rem; margin: 2.2rem 0 1.2rem; }
-.games-head h1 { font-size: 1.85rem; font-weight: 800; line-height: 1.15; letter-spacing: -.025em; overflow-wrap: anywhere; }
-.depth { color: var(--muted); }
-.depth select { margin-left: .5rem; padding: .35rem .6rem; background: var(--felt-deep); color: var(--ivory); border: 2px solid var(--seam); border-radius: 6px; }
+.games h1 { margin: 2.2rem 0 1.2rem; font-size: 1.85rem; font-weight: 800; line-height: 1.15; letter-spacing: -.025em; overflow-wrap: anywhere; }
 .game { width: 100%; display: grid; align-items: center; gap: 0 1rem; text-align: left; padding: .75rem 1rem .75rem .9rem; border-left: 5px solid; border-bottom: 1px solid var(--felt-deep); background: var(--felt-raised);
   font-size: .95rem; grid-template-columns: auto minmax(6rem, 1.3fr) 3rem minmax(10rem, 1.6fr) minmax(8rem, 1fr) 7.2rem auto; }
 li:first-child .game { border-radius: 0 6px 0 0; }

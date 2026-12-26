@@ -1,10 +1,10 @@
 // The review screen. The game's own moves, accuracy and counts never change here; moves the
 // player tries out live in `side`, a separate line that Resume throws away.
-import { backend } from "./backend.js?v=53206d95ee";
-import { Board } from "./board.js?v=53206d95ee";
-import { LABELS, badge } from "./labels.js?v=53206d95ee";
-import { play, soundOn, toggleSound } from "./sound.js?v=53206d95ee";
-import { loadEvals, saveEvals } from "./store.js?v=53206d95ee";
+import { backend } from "./backend.js?v=ad6054e751";
+import { Board } from "./board.js?v=ad6054e751";
+import { LABELS, badge } from "./labels.js?v=ad6054e751";
+import { play, soundOn, toggleSound } from "./sound.js?v=ad6054e751";
+import { loadEvals, saveEvals } from "./store.js?v=ad6054e751";
 
 const $ = (id) => document.getElementById(id);
 const escape = (value) => String(value).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -27,6 +27,7 @@ function drawSoundButton() {
 drawSoundButton();
 
 const board = new Board($("board"), (uci) => tryMove(uci));
+const DEPTH = 20;
 let state = null; // { game, report, ply, side, evals, depth }
 let running = null;
 let opened = 0;
@@ -34,7 +35,8 @@ let heard = null; // the position last shown, so that only real moves make a sou
 
 // ---- opening a game -------------------------------------------------------
 
-export async function openReview(game, depth) {
+export async function openReview(game) {
+  const depth = DEPTH;
   leaveReview();
   const ticket = ++opened;
   const signal = (running = new AbortController()).signal;
