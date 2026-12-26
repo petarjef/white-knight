@@ -5,8 +5,8 @@ import pytest
 
 from whiteknight.core import games, review
 from whiteknight.core.classify import judge, position_eval
-from whiteknight.core.scoring import accuracy, flip, win_chance
-from whiteknight.core.tactics import capture_gain, is_sacrifice
+from whiteknight.core.scoring import accuracy, flip, win_chance, estimated_rating
+from whiteknight.core.tactics import capture_gain, is_sacrifice, won_back
 
 
 def line(uci, cp=None, mate=None):
@@ -135,3 +135,40 @@ def test_reading_both_sites():
                "players": {"white": {"aiLevel": 3}, "black": {"user": {"name": "Me"}, "rating": 1500}}}
     game, = games.parse("lichess", "me", [lichess])
     assert (game["white"]["name"], game["outcome"], game["clock"]) == ("Stockfish level 3", "win", "10 min")
+
+
+GREEK = "r1bq1rk1/pppn1ppp/4p3/3pP3/1b1P4/2NB1N2/PPP2PPP/R1BQK2R w KQ - 0 1"
+
+
+def test_brilliant_needs_a_clearly_worse_alternative_and_an_open_game():
+    after = [line("g8h7", -300)]
+    assert label(GREEK, "d3h7", [line("d3h7", 300), line("e1g1", 290)], after) == "best"
+    assert label(GREEK, "d3h7", [line("d3h7", 1000), line("e1g1", 700)], [line("g8h7", -1000)]) == "best"
+    assert label(GREEK, "d3h7", [line("e1g1", 302), line("d3h7", 300)], after) == "excellent"
+
+
+def test_a_stronger_player_needs_more_for_brilliant():
+    close = [line("d3h7", 300), line("e1g1", 200)]
+    assert label(GREEK, "d3h7", close, [line("g8h7", -300)], rating=800) == "brilliant"
+    assert label(GREEK, "d3h7", close, [line("g8h7", -300)], rating=2400) == "best"
+    # A queen given up and won back at once is routine for a strong player.
+    fen, moves = "3qk3/8/8/3r4/8/2N5/8/3QK3 w - - 0 1", ["d1d5", "d8d5", "c3d5"]
+    assert not won_back(chess.Board(fen), moves, 0) and won_back(chess.Board(fen), moves, 1)
+
+
+def test_tricky_is_a_slightly_worse_threat_with_one_good_answer():
+    fen = "r3k3/8/8/1N6/8/8/8/4K2R w - - 0 1"
+    before = [line("h1h8", 100), line("b5c7", 60)]
+    assert label(fen, "b5c7", before, [line("e8d7", -60), line("e8f7", -300)]) == "tricky"
+    assert label(fen, "b5c7", before, [line("e8d7", -60), line("e8f7", -70)]) == "good"
+    assert label(fen, "b5c3", before, [line("e8d7", -60), line("e8f7", -300)]) == "good"
+
+
+def test_estimated_rating():
+    # What Chess.com showed for one game: 1150 and 550.
+    assert estimated_rating(724, 80.77, 68, 1) == 1150
+    assert estimated_rating(200, 79.85, 67, -1) == 550
+    assert estimated_rating(None, 80, 40, 1) is None
+    assert abs(estimated_rating(1500, 100, 3, 1) - 1500) < 300  # three moves say little
+    result = review.review('[WhiteElo "900"]\n[BlackElo "?"]\n' + PGN.lstrip(), EVALS)
+    assert result["estimate"]["white"] < 900 and result["estimate"]["black"] is None

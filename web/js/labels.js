@@ -1,4 +1,4 @@
-// The ten move labels: name, colour, sentence and badge drawing.
+// The eleven move labels: name, colour, sentence and badge drawing.
 const text = (glyph, size = 15) =>
   `<text x="12" y="${12 + size * 0.34}" text-anchor="middle" font-size="${size}" font-weight="800" fill="#fff" letter-spacing="-.5">${glyph}</text>`;
 const stroke = (d, width = 2.6) =>
@@ -7,6 +7,7 @@ const stroke = (d, width = 2.6) =>
 export const LABELS = {
   brilliant: { name: "Brilliant", color: "#14a89d", says: "is brilliant", badge: text("!!", 16) },
   great: { name: "Great", color: "#4a86c5", says: "is a great move", badge: text("!", 17) },
+  tricky: { name: "Tricky", color: "#7d5fe0", says: "is tricky", badge: text("!?") },
   best: { name: "Best", color: "#5f9e3a", says: "is the best move",
     badge: '<path d="M12 5.2l2 4.5 4.9.5-3.7 3.3 1.1 4.8L12 15.8l-4.3 2.5 1.1-4.8-3.7-3.3 4.9-.5z" fill="#fff"/>' },
   excellent: { name: "Excellent", color: "#5f9e3a", says: "is excellent",

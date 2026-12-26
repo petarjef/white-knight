@@ -173,7 +173,8 @@ async function addMove(side, uci, parent) {
   try {
     const [start, end] = [await evalOf(owner, parent.fen), await evalOf(owner, move.fen)];
     const previous = parent.uci ? { uci: parent.uci, loss: parent.loss ?? 0, capture: parent.capture } : null;
-    Object.assign(move, await backend.core("judge", { fen: parent.fen, uci, before: start, after: end, previous }));
+    Object.assign(move, await backend.core("judge",
+      { fen: parent.fen, uci, before: start, after: end, previous, ratings: owner.report.ratings }));
   } catch (error) {
     move.problem = error.message;
   }
@@ -268,7 +269,7 @@ function drawPlayers(game, at) {
 
 function drawReport() {
   const { game, report } = state;
-  const head = (color) => `<div class="${color}"><span><i class="side ${color}"></i>${escape(game[color].name)}</span>
+  const head = (color) => `<div class="${color}"><span><i class="side ${color}"></i><b>${escape(game[color].name)}</b></span>
     <strong>${report.accuracy[color]?.toFixed(1) ?? "–"}</strong></div>`;
   $("accuracy").innerHTML = `${head("white")}<p>Accuracy</p>${head("black")}`;
 
@@ -277,7 +278,8 @@ function drawReport() {
     Object.entries(LABELS).map(([key, { name, color }]) => {
       const cell = (side) => `<td class="${report.counts[side][key] ? "" : "none"}">${report.counts[side][key]}</td>`;
       return `<tr style="--label:${color}">${cell("white")}<th scope="row">${badge(key)}${name}</th>${cell("black")}</tr>`;
-    }).join("")}</tbody>`;
+    }).join("")}</tbody>
+    <tfoot><tr><td>${report.estimate.white ?? "–"}</td><th scope="row">Estimated Elo</th><td>${report.estimate.black ?? "–"}</td></tr></tfoot>`;
   $("opening").textContent = report.opening ? `${report.opening.name} (${report.opening.eco})` : "";
   drawGraph();
 }
@@ -288,7 +290,7 @@ function drawGraph() {
   const width = points.length - 1;
   const y = (win) => (1 - win) * 100;
   const path = points.map((win, x) => `${x},${y(win).toFixed(1)}`).join(" L");
-  const notable = ["brilliant", "great", "mistake", "miss", "blunder"];
+  const notable = ["brilliant", "great", "tricky", "mistake", "miss", "blunder"];
   const dots = report.moves.map((move, i) => notable.includes(move.label)
     ? `<i style="left:${((i + 1) / width) * 100}%;top:${y(points[i + 1])}%;background:${LABELS[move.label].color}"></i>` : "").join("");
   $("graph").innerHTML = `<svg viewBox="0 0 ${width} 100" preserveAspectRatio="none" aria-hidden="true">

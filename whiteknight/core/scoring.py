@@ -53,3 +53,21 @@ def accuracy(moves: list[tuple[dict, dict, bool]]) -> float | None:
         loss = 0.0 if top else max(0.0, _accuracy_chance(before) - _accuracy_chance(after))
         kept += math.exp(-ACCURACY_DECAY * loss)
     return round(max(0.0, min(100.0, ACCURACY_SCALE * kept / len(moves) + ACCURACY_OFFSET)), 1)
+
+
+# What Chess.com shows as the game rating moves up or down from the player's own rating. Its formula is
+# not public. The usual accuracy at each rating comes from the 126 games above; the other two numbers
+# are set on one reviewed game, so treat the result as a rough guess.
+USUAL_ACCURACY = (66.7, 0.00531)  # at rating 0, and per rating point
+RATING_PER_POINT = 40
+RATING_FOR_RESULT = 70
+
+
+def estimated_rating(rating: int | None, played: float | None, moves: int, result: int) -> int | None:
+    """The strength one game was played at. `result` is 1 for a win, 0 for a draw, -1 for a loss."""
+    if not rating or played is None:
+        return None
+    above = played - (USUAL_ACCURACY[0] + USUAL_ACCURACY[1] * rating)
+    trust = moves / (moves + 10)  # a handful of moves says little
+    guess = rating + trust * (RATING_PER_POINT * above + RATING_FOR_RESULT * result)
+    return int(max(100, min(3200, 50 * round(guess / 50))))

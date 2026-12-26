@@ -13,7 +13,7 @@ import chess.pgn
 
 from . import book, games
 from .classify import LABELS, judge, position_eval
-from .scoring import accuracy, flip, win_chance
+from .scoring import accuracy, estimated_rating, flip, win_chance
 
 
 class ReviewError(ValueError):
@@ -27,6 +27,11 @@ def _read(pgn: str) -> chess.pgn.Game:
     if game.errors:
         raise ReviewError("The moves of this game could not be read.")
     return game
+
+
+def _rating(game: chess.pgn.Game, header: str) -> int | None:
+    value = game.headers.get(header, "")
+    return int(value) if value.isdigit() else None
 
 
 def prepare(pgn: str) -> dict:
@@ -110,7 +115,8 @@ def describe(fen: str, analysis: dict | None) -> dict:
     return _describe(board, position_eval(board, analysis))
 
 
-def judge_move(fen: str, uci: str, before: dict | None, after: dict | None, previous: dict | None = None) -> dict:
+def judge_move(fen: str, uci: str, before: dict | None, after: dict | None, previous: dict | None = None,
+               ratings: dict | None = None) -> dict:
     """Label a move tried out during the review. `previous` is the move that led to `fen`, if known."""
     board = chess.Board(fen)
     move = chess.Move.from_uci(uci)
@@ -120,7 +126,7 @@ def judge_move(fen: str, uci: str, before: dict | None, after: dict | None, prev
     previous = previous or {}
     verdict = judge(board, move, start, end, previous.get("loss", 0.0),
                     chess.Move.from_uci(previous["uci"]) if previous.get("uci") else None,
-                    bool(previous.get("capture")))
+                    bool(previous.get("capture")), rating=(ratings or {}).get("white" if board.turn else "black"))
     return verdict | _best(board, start) | {"eval": _describe(follow, end)}
 
 
@@ -136,6 +142,7 @@ def review(pgn: str, evals: list[dict]) -> dict:
     board = game.board()
     start = {"fen": board.fen(), "eval": describe(board.fen(), evals[0])}
     before = position_eval(board, evals[0])
+    ratings = {"white": _rating(game, "WhiteElo"), "black": _rating(game, "BlackElo")}
     moves, sides = [], {"white": [], "black": []}
     opening = None
     previous: dict = {}
@@ -148,11 +155,11 @@ def review(pgn: str, evals: list[dict]) -> dict:
         after_board = node.board()
         after = position_eval(after_board, evals[index])
         verdict = judge(board, move, before, after, previous.get("loss", 0.0), previous_move,
-                        bool(previous.get("capture")))
+                        bool(previous.get("capture")), rating=ratings[color])
         # A transposition back into theory later in the game is not a book move any more.
         if verdict["label"] == "book" and any(m["label"] != "book" for m in moves):
             verdict = judge(board, move, before, after, previous.get("loss", 0.0), previous_move,
-                            bool(previous.get("capture")), allow_book=False)
+                            bool(previous.get("capture")), allow_book=False, rating=ratings[color])
         entry |= verdict | _best(board, before)
         entry["fen"] = after_board.fen()
         entry["eval"] = _describe(after_board, after)
@@ -161,10 +168,14 @@ def review(pgn: str, evals: list[dict]) -> dict:
         sides[color].append((before["score"], flip(after["score"]), entry["loss"] == 0))
         previous, previous_move, before, board = entry, move, after, after_board
 
+    won = {"1-0": 1, "0-1": -1}.get(game.headers.get("Result"), 0)
+    played = {color: accuracy(done) for color, done in sides.items()}
     return {
         "start": start, "moves": moves,
         "opening": {"eco": opening[0], "name": opening[1]} if opening else None,
-        "accuracy": {color: accuracy(done) for color, done in sides.items()},
+        "accuracy": played, "ratings": ratings,
+        "estimate": {color: estimated_rating(ratings[color], played[color], len(done), won if color == "white" else -won)
+                     for color, done in sides.items()},
         "counts": {color: {label: sum(m["label"] == label and m["color"] == color for m in moves)
                            for label in LABELS} for color in sides},
     }

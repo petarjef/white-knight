@@ -110,7 +110,7 @@ class Web {
   }
 
   startPython() {
-    const worker = new Worker(new URL("./py-worker.js?v=30af297607", import.meta.url), { type: "module" });
+    const worker = new Worker(new URL("./py-worker.js?v=53206d95ee", import.meta.url), { type: "module" });
     const failAll = (message) => {
       for (const { reject } of this.waiting.values()) reject(new Error(message));
       this.waiting.clear();

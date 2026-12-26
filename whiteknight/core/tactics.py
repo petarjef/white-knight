@@ -57,6 +57,45 @@ def is_sacrifice(board: chess.Board, move: chess.Move) -> bool:
     return False
 
 
+def is_threat(board: chess.Board, move: chess.Move) -> bool:
+    """Whether the move threatens mate next, or attacks two valuable pieces at once with one piece."""
+    mover = board.turn
+    after = board.copy(stack=False)
+    after.push(move)
+    if not after.is_check():
+        again = after.copy(stack=False)
+        again.push(chess.Move.null())
+        if any(_mates(again, reply) for reply in list(again.legal_moves)):
+            return True
+    if capture_gain(after, move.to_square):
+        return False
+    own = VALUES[after.piece_type_at(move.to_square)]
+    targets = 0
+    for square in after.attacks(move.to_square) & after.occupied_co[not mover]:
+        kind = after.piece_type_at(square)
+        loose = VALUES[kind] >= 3 and not after.attackers(not mover, square)
+        targets += kind == chess.KING or loose or VALUES[kind] > max(own, 2)
+    return targets >= 2
+
+
+def _balance(board: chess.Board, color: chess.Color) -> int:
+    return sum(VALUES[p.piece_type] * (1 if p.color == color else -1) for p in board.piece_map().values())
+
+
+def won_back(board: chess.Board, line: list[str], moves: int) -> bool:
+    """Whether the engine's line returns an accepted sacrifice within this many further moves."""
+    mover, start = board.turn, _balance(board, board.turn)
+    board = board.copy(stack=False)
+    taken = False
+    for ply, uci in enumerate(line[:1 + 2 * moves]):
+        board.push(chess.Move.from_uci(uci))
+        if ply % 2:
+            taken = taken or _balance(board, mover) < start
+        elif ply and taken and _balance(board, mover) - best_capture_gain(board) >= start:
+            return True
+    return False
+
+
 def _mates(board: chess.Board, move: chess.Move) -> bool:
     if not board.gives_check(move):
         return False

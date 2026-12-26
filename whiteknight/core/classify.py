@@ -1,7 +1,7 @@
 """Which label a move earns.
 
 The loss bands are the ones Chess.com publishes for its expected-points model.
-Brilliant, Great and Miss follow its descriptions of those labels; the exact
+Brilliant, Great, Tricky and Miss follow its descriptions of those labels; the exact
 rules are not public, so the conditions below are our reading of them.
 """
 from __future__ import annotations
@@ -10,15 +10,29 @@ import chess
 
 from .book import in_book
 from .scoring import flip, win_chance
-from .tactics import capture_gain, captured_value, is_sacrifice
+from .tactics import capture_gain, captured_value, is_sacrifice, is_threat, won_back
 
-LABELS = ("brilliant", "great", "best", "excellent", "good", "book", "inaccuracy", "mistake", "miss", "blunder")
+LABELS = ("brilliant", "great", "tricky", "best", "excellent", "good", "book", "inaccuracy", "mistake", "miss", "blunder")
 BANDS = ((0.02, "excellent"), (0.05, "good"), (0.10, "inaccuracy"), (0.20, "mistake"))
 
-GREAT_GAP = 0.15         # how much worse the second-best move must be
+GREAT_GAP = 0.10         # how much worse the second-best move must be
 STILL_FINE = 0.50        # a brilliant move may not leave you worse
-WON_ANYWAY = 0.97        # no brilliancies when another move wins just as easily
+WON_ANYWAY = 0.90        # no brilliancies when another move wins just as easily
 PUNISHABLE = 0.10        # opponent's slip that is worth punishing
+MISS_SLACK = 0.11        # how much more than that slip a missed chance may cost
+TRICKY_GAP = 0.10        # how much worse the opponent's second-best answer must be
+TRICKY_FROM = 0.30       # a tricky move still leaves you in the game
+USUAL_RATING = 1500      # when the player's rating is unknown
+
+
+def brilliant_gap(rating: int) -> float:
+    """How much worse the second-best move must be: 0.05 up to 1000, 0.10 from 2000."""
+    return 0.05 + 0.05 * max(0.0, min(1.0, (rating - 1000) / 1000))
+
+
+def obvious_within(rating: int) -> int:
+    """A sacrifice won back within this many moves is routine for a player this strong."""
+    return 0 if rating < 1200 else 1 if rating < 2000 else 2
 
 
 def position_eval(board: chess.Board, analysis: dict | None) -> dict:
@@ -39,11 +53,12 @@ def _score(line: dict) -> dict:
 
 def judge(board: chess.Board, move: chess.Move, before: dict, after: dict,
           previous_loss: float = 0.0, previous_move: chess.Move | None = None, previous_captured: bool = False,
-          allow_book: bool = True) -> dict:
+          allow_book: bool = True, rating: int | None = None) -> dict:
     """Label one move.
 
     `before` and `after` come from position_eval. `previous_loss` is what the opponent's last
     move cost them; `previous_move` and `previous_captured` recognise plain recaptures.
+    `rating` is the player's: the stronger, the more it takes to be brilliant.
     """
     best = win_chance(before["score"])
     now = win_chance(flip(after["score"]))
@@ -64,7 +79,10 @@ def judge(board: chess.Board, move: chess.Move, before: dict, after: dict,
     second = win_chance(_score(lines[1])) if len(lines) > 1 else None
 
     if loss <= 0.02 and not only_move:
-        if now >= STILL_FINE and (second is None or second < WON_ANYWAY) and is_sacrifice(board, move):
+        level = rating or USUAL_RATING
+        if (is_top and now >= STILL_FINE and second is not None and second < WON_ANYWAY
+                and best - second >= brilliant_gap(level) and is_sacrifice(board, move)
+                and not won_back(board, lines[0]["pv"], obvious_within(level))):
             return result("brilliant")
         recapture = previous_captured and previous_move is not None and previous_move.to_square == move.to_square
         free_piece = captured_value(board, move) > 0 and capture_gain(board, move.to_square) >= 2
@@ -76,6 +94,10 @@ def judge(board: chess.Board, move: chess.Move, before: dict, after: dict,
     label = next((name for limit, name in BANDS if loss <= limit), "blunder")
     if label in ("mistake", "blunder") and previous_loss >= PUNISHABLE:
         # The chance came from the opponent's slip and all that is lost is that chance.
-        if now >= best - previous_loss - 0.05:
+        if loss <= previous_loss + MISS_SLACK:
             return result("miss")
+    if label in ("good", "inaccuracy") and now >= TRICKY_FROM and len(after["lines"]) > 1:
+        answer, other = (win_chance(_score(line)) for line in after["lines"][:2])
+        if answer - other >= TRICKY_GAP and (is_sacrifice(board, move) or is_threat(board, move)):
+            return result("tricky")
     return result(label)
