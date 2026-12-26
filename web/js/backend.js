@@ -80,7 +80,6 @@ const SILENT = 90; // seconds without a word before Stockfish counts as stuck
 
 export const NO_ROOM = "This device does not have enough memory for the full Stockfish.";
 const SMALL = "vendor/stockfish/stockfish-19-lite-single.js";
-const FULL = "vendor/stockfish/stockfish-19-single.js";
 const PARTS = ["vendor/stockfish/stockfish-19-single-1.bin", "vendor/stockfish/stockfish-19-single-2.bin"];
 const PARTS_SIZE = 79_747_330; // bytes, all parts together
 const FULL_SIZE = 99_169_054; // bytes, unpacked
@@ -332,7 +331,9 @@ class Web {
     const address = await (this.download ??= this.fetchFull());
     this.small?.close();
     this.survived = watchForCrash();
-    const crew = new Crew(`${FULL}#${encodeURIComponent(address)}`, FULL_ENGINES);
+    const script = new URL("./engine-worker.js", import.meta.url);
+    script.searchParams.set("engine", address);
+    const crew = new Crew(script, FULL_ENGINES);
     await crew.run([["8/8/8/4k3/8/8/4P3/4K3 w - - 0 1", 1]], 1); // does it start at all?
     return crew;
   }

@@ -10,7 +10,7 @@
 // positions, so they find the same moves and the same numbers. On the web it is large, so preview()
 // gives a first impression with a small one while the browser gets it.
 
-import { loadCrashes, saveCrashes } from "./store.js?v=d4d131019f";
+import { loadCrashes, saveCrashes } from "./store.js?v=7813980ae0";
 
 export const isDesktop = window.WHITE_KNIGHT === "desktop";
 export const isWebsite = window.WHITE_KNIGHT === "web";
@@ -80,7 +80,6 @@ const SILENT = 90; // seconds without a word before Stockfish counts as stuck
 
 export const NO_ROOM = "This device does not have enough memory for the full Stockfish.";
 const SMALL = "vendor/stockfish/stockfish-19-lite-single.js";
-const FULL = "vendor/stockfish/stockfish-19-single.js";
 const PARTS = ["vendor/stockfish/stockfish-19-single-1.bin", "vendor/stockfish/stockfish-19-single-2.bin"];
 const PARTS_SIZE = 79_747_330; // bytes, all parts together
 const FULL_SIZE = 99_169_054; // bytes, unpacked
@@ -267,7 +266,7 @@ class Web {
   }
 
   startPython() {
-    const worker = new Worker(new URL("./py-worker.js?v=d4d131019f", import.meta.url), { type: "module" });
+    const worker = new Worker(new URL("./py-worker.js?v=7813980ae0", import.meta.url), { type: "module" });
     const failAll = (message) => {
       for (const { reject } of this.waiting.values()) reject(new Error(message));
       this.waiting.clear();
@@ -332,7 +331,9 @@ class Web {
     const address = await (this.download ??= this.fetchFull());
     this.small?.close();
     this.survived = watchForCrash();
-    const crew = new Crew(`${FULL}#${encodeURIComponent(address)}`, FULL_ENGINES);
+    const script = new URL("./engine-worker.js?v=7813980ae0", import.meta.url);
+    script.searchParams.set("engine", address);
+    const crew = new Crew(script, FULL_ENGINES);
     await crew.run([["8/8/8/4k3/8/8/4P3/4K3 w - - 0 1", 1]], 1); // does it start at all?
     return crew;
   }
