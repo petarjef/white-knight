@@ -11,7 +11,8 @@ import zipfile
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+# A packaged app says where its files are. On a Mac the code itself can sit in a linked folder without the engine.
+ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
 ENGINE_DIR = ROOT / "engine"
 
 

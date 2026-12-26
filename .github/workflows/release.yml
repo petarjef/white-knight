@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   STOCKFISH: https://github.com/official-stockfish/Stockfish/releases/download/sf_19
 
@@ -112,8 +116,17 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: android, path: White-Knight-Android.apk, if-no-files-found: error }
 
+  iphone:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: pip install playwright && playwright install --with-deps webkit
+      - run: python packaging/try_iphone.py
+
   publish:
-    needs: [windows, mac, android]
+    needs: [windows, mac, android, iphone]
     runs-on: ubuntu-latest
     permissions:
       contents: write

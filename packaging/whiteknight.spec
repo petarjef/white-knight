@@ -1,7 +1,6 @@
 # pyinstaller packaging/whiteknight.spec
 # Needs Stockfish in engine/. Everything the app uses goes along, so nothing else has to be installed.
-# On a Mac, packaging/finish_mac.sh adds Stockfish afterwards: PyInstaller would cut the official file,
-# which holds a version for each kind of processor, down to one of them.
+# On a Mac, packaging/finish_mac.sh adds Stockfish afterwards, so the official file stays as it is.
 import sys
 import tomllib
 from pathlib import Path
