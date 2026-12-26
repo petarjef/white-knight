@@ -8,6 +8,9 @@ import sys
 import time
 
 
+WAIT = r"^Wait\b"
+
+
 def adb(*words, check=True):
     return subprocess.run(["adb", *words], capture_output=True, text=True, check=check, timeout=120).stdout
 
@@ -23,6 +26,11 @@ def wait_for(pattern, seconds):
     seen = ""
     while time.time() < end:
         seen = screen()
+        # A slow emulator puts a message about its own home screen over the app. One about our app stays.
+        busy = re.search(r'text="(Pixel Launcher|System UI) isn\'t responding"', seen.replace("&apos;", "'").replace("&#39;", "'"))
+        if busy and pattern != WAIT:
+            tap(wait_for(WAIT, 5))
+            continue
         for node in re.findall(r"<node [^>]*>", seen):
             text = re.search(r' text="([^"]*)"', node)[1] + " " + re.search(r'content-desc="([^"]*)"', node)[1]
             text += " " + re.search(r' class="([^"]*)"', node)[1]
