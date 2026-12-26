@@ -203,7 +203,8 @@ def review(pgn: str, evals: list[dict]) -> dict:
         entry["eval"] = _describe(after_board, after)
         opening = book.opening_name(after_board) or opening
         moves.append(entry)
-        sides[color].append((before["score"], flip(after["score"]), entry["loss"] == 0))
+        sides[color].append((before["score"], flip(after["score"]), (entry["best"] or {}).get("uci") == entry["uci"],
+                             board.legal_moves.count() == 1))
         previous, previous_move, before, board = entry, move, after, after_board
 
     won = {"1-0": 1, "0-1": -1}.get(game.headers.get("Result"), 0)

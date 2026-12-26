@@ -23,44 +23,59 @@ def flip(score: dict) -> dict:
     return {"cp": -score["cp"]}
 
 
-# Accuracy is fitted to the figures Chess.com publishes with its games: 126 public games, players
-# rated 100 to 3100, Stockfish 19 at depth 14. On games left out of the fit it lands 4.2 points
-# from Chess.com's number on average; the Lichess formula lands 7.4 away on the same games.
-ACCURACY_SLOPE = 0.0015
-ACCURACY_DECAY = 0.10
-ACCURACY_SCALE = 163.45
-ACCURACY_OFFSET = -66.51
+# Accuracy is fitted to the figures Chess.com publishes with its games: 546 public games, 1092 figures,
+# Stockfish 19 at depth 16. On games left out of the fit it lands 3.0 points from Chess.com's number on
+# average, and within 2 points on 45 in 100. Most of what is left moves both players of a game together
+# and follows nothing in the game, the players or the date.
+GENTLE = (0.0015, 0.10)  # slope of the chance curve, and how fast a move's worth falls with lost chances
+STEEP = (WIN_SLOPE, 0.03)
+WORTH_GENTLE, WORTH_STEEP, ACCURACY_OFFSET = 100.47, 99.66, -99.78
+FORCED = -42.87  # a move with no alternative earns less
+# Not playing the engine's choice costs extra where the game is already going one way.
+LOOSE_WHEN_MATING, LOOSE_WHEN_WINNING, LOOSE_WHEN_MATED = -17.52, -9.76, -22.79
 
 
-def _accuracy_chance(score: dict) -> float:
-    cp = score["cp"] if "cp" in score else CP_LIMIT if score["mate"] > 0 else -CP_LIMIT
-    cp = max(-CP_LIMIT, min(CP_LIMIT, cp))
-    return 100 / (1 + math.exp(-ACCURACY_SLOPE * cp))
+def _worth(before: dict, after: dict, shape: tuple[float, float]) -> float:
+    slope, decay = shape
+
+    def chance(score: dict) -> float:
+        if "mate" in score:
+            return 100.0 if score["mate"] > 0 else 0.0
+        return 100 / (1 + math.exp(-slope * score["cp"]))
+
+    return math.exp(-decay * max(0.0, chance(before) - chance(after)))
 
 
-def accuracy(moves: list[tuple[dict, dict, bool]]) -> float | None:
+def accuracy(moves: list[tuple[dict, dict, bool, bool]]) -> float | None:
     """Accuracy (0 to 100) of one player.
 
-    Each move is (score before, score after, played the engine's choice), both scores from the
-    mover's side.
+    Each move is (score before, score after, played the engine's choice, had no other move), both
+    scores from the mover's side.
     """
     if not moves:
         return None
-    if all(top for *_, top in moves):
+    if all(top for _, _, top, _ in moves):
         return 100.0
-    kept = 0.0
-    for before, after, top in moves:
-        loss = 0.0 if top else max(0.0, _accuracy_chance(before) - _accuracy_chance(after))
-        kept += math.exp(-ACCURACY_DECAY * loss)
-    return round(max(0.0, min(100.0, ACCURACY_SCALE * kept / len(moves) + ACCURACY_OFFSET)), 1)
+    total = 0.0
+    for before, after, top, forced in moves:
+        total += FORCED * forced
+        if top:
+            total += WORTH_GENTLE + WORTH_STEEP
+            continue
+        total += WORTH_GENTLE * _worth(before, after, GENTLE) + WORTH_STEEP * _worth(before, after, STEEP)
+        if "mate" in before:
+            total += LOOSE_WHEN_MATING if before["mate"] > 0 else LOOSE_WHEN_MATED
+        elif 150 < before["cp"] <= 500:
+            total += LOOSE_WHEN_WINNING
+    return round(max(0.0, min(100.0, total / len(moves) + ACCURACY_OFFSET)), 1)
 
 
 # What Chess.com shows as the game rating moves up or down from the player's own rating. Its formula is
-# not public. The usual accuracy at each rating comes from the 126 games above; the other two numbers
+# not public. The usual accuracy at each rating comes from the games above; the other two numbers
 # are set on one reviewed game, so treat the result as a rough guess.
-USUAL_ACCURACY = (66.7, 0.00531)  # at rating 0, and per rating point
-RATING_PER_POINT = 40
-RATING_FOR_RESULT = 70
+USUAL_ACCURACY = (65.0, 0.00668)  # at rating 0, and per rating point
+RATING_PER_POINT = 38
+RATING_FOR_RESULT = 90
 
 
 def estimated_rating(rating: int | None, played: float | None, moves: int, result: int) -> int | None:

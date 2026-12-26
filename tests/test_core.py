@@ -31,10 +31,17 @@ def test_win_chance_is_symmetric_and_mate_is_certain():
 
 def test_accuracy_range():
     assert accuracy([]) is None
-    assert accuracy([({"cp": 20}, {"cp": 20}, True)] * 5) == 100
-    good = accuracy([({"cp": 20}, {"cp": 10}, False)] * 20)
-    bad = accuracy([({"cp": 20}, {"cp": -400}, False)] * 20)
+    assert accuracy([({"cp": 20}, {"cp": 20}, True, False)] * 5) == 100
+    good = accuracy([({"cp": 20}, {"cp": 10}, False, False)] * 20)
+    bad = accuracy([({"cp": 20}, {"cp": -400}, False, False)] * 20)
     assert 0 <= bad < 50 < 90 < good <= 100
+    # A forced move earns less than a chosen one, and a worse move never earns more.
+    rest = [({"cp": 20}, {"cp": -60}, False, False)] * 20
+    assert accuracy(rest + [({"cp": 0}, {"cp": 0}, True, True)]) < accuracy(rest + [({"cp": 0}, {"cp": 0}, True, False)])
+    for before in ({"cp": 0}, {"cp": 300}, {"mate": 4}, {"mate": -4}):
+        after = [before, {"cp": -50}, {"cp": -300}, {"mate": -3}]
+        falls = [accuracy(rest + [(before, score, i == 0, False)]) for i, score in enumerate(after)]
+        assert before == {"mate": -4} or falls == sorted(falls, reverse=True)
 
 
 def test_capture_gain_counts_recaptures_and_pins():

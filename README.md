@@ -38,7 +38,7 @@ The Windows app runs the full Stockfish. The website, Android and iPhone use a s
 
 Close, but not the same. Chess.com does not publish its formulas.
 
-- **Accuracy** is fitted to 126 public games that carry Chess.com's own number. On games left out of the fit it is 4.2 points away on average. The Lichess formula is 7.4 points away on the same games.
+- **Accuracy** is fitted to 546 public games that carry Chess.com's own numbers. On games left out of the fit it is 3 points away on average, and within 2 points almost half of the time. The rest looks random from the outside, so no formula can promise an exact match.
 - **Excellent to Blunder** use the limits Chess.com has published.
 - **Brilliant** is a sacrifice that is the engine's first choice, clearly better than the second, in a game that is not already won. Stronger players need a bigger difference, and a sacrifice won back right away does not count.
 - **Tricky** is a Good or Inaccuracy move that sacrifices or threatens something and leaves the opponent one good answer.
