@@ -53,6 +53,7 @@ h1:focus { outline: none; }
 .home-form h1 { font-size: clamp(2.3rem, 4.3vw, 3.7rem); font-weight: 800; line-height: 1; letter-spacing: -.035em; }
 #pitch { color: var(--muted); font-size: 1.05rem; max-width: 28em; }
 .choice { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; }
+.choice.four { grid-template-columns: repeat(4, 1fr); }
 .choice legend, .field { font-weight: 500; }
 .choice legend { margin-bottom: .4rem; }
 .choice label { cursor: pointer; }
@@ -180,15 +181,16 @@ progress::-moz-progress-bar { background: var(--maple); }
 .moves .branch { display: flex; flex-wrap: wrap; gap: .1rem .2rem; margin: .2rem 0 .3rem 2.6rem; padding: .3rem .4rem; background: var(--felt-deep); border-radius: 4px; }
 .branch > span:first-child { width: 100%; padding-left: .5rem; font-size: .9rem; color: var(--maple); }
 .actions { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; padding: .7rem 1.1rem .5rem; border-top: 1px solid var(--seam); }
-.controls { display: grid; grid-template-columns: repeat(5, 1fr); gap: .4rem; padding: 0 1.1rem .9rem; }
+.controls { display: grid; grid-template-columns: repeat(6, 1fr); gap: .4rem; padding: 0 1.1rem .9rem; }
 .controls button { display: grid; place-items: center; padding: .4rem; border-radius: 6px; background: var(--felt-deep); }
 .controls button:hover:enabled { background: var(--seam); }
 .controls button:disabled { color: #5f7280; }
 .controls svg { width: 1.5rem; height: 1.5rem; }
 
 @media (max-width: 900px) {
-  .home { grid-template-columns: 1fr; grid-template-rows: 38vh auto; }
-  .home-scene { background-size: 720px 450px; }
+  .home { grid-template-columns: 1fr; grid-template-rows: 32vh auto; }
+  .home-scene { background-size: 720px 450px; background-position: 50% 52%; }
+  .home-form { gap: 1.05rem; padding-block: 1.3rem; }
   .home-form { justify-self: center; width: 100%; }
   .game { grid-template-columns: auto 1fr auto; gap: .1rem .7rem; }
   .game .result { grid-column: 2; }

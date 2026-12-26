@@ -5,7 +5,8 @@ import { loadPlayer, savePlayer } from "./store.js";
 
 const $ = (id) => document.getElementById(id);
 const SITES = { chesscom: "Chess.com", lichess: "Lichess" };
-const player = { source: "chesscom", username: "", depth: 16, ...loadPlayer() };
+const SPEEDS = ["all", "rapid", "blitz", "bullet"];
+const player = { source: "chesscom", username: "", speed: "all", depth: 16, ...loadPlayer() };
 let games = [];
 
 function show(screen) {
@@ -19,6 +20,17 @@ $("pitch").textContent = `Free review of your latest games, with no account. Sto
 $("username").value = player.username;
 $("depth").value = player.depth;
 document.querySelector(`input[name=source][value=${player.source === "lichess" ? "lichess" : "chesscom"}]`).checked = true;
+if (!SPEEDS.includes(player.speed)) player.speed = "all";
+document.querySelector(`input[name=speed][value=${player.speed}]`).checked = true;
+const kind = () => (player.speed === "all" ? "" : `${player.speed} `);
+const nameButton = () => { $("get").textContent = `Get my last 20 ${kind()}games`; };
+nameButton();
+for (const option of document.querySelectorAll("input[name=speed]")) {
+  option.onchange = () => {
+    player.speed = option.value;
+    nameButton();
+  };
+}
 $("depth").onchange = () => {
   player.depth = Number($("depth").value);
   savePlayer(player);
@@ -39,10 +51,10 @@ $("find").onsubmit = async (event) => {
   status.textContent = `Getting games from ${SITES[player.source]}.`;
   backend.warmUp();
   try {
-    games = await backend.fetchGames(player.source, player.username);
+    games = await backend.fetchGames(player.source, player.username, player.speed);
     savePlayer(player);
     if (!games.length) {
-      status.textContent = `${player.username} has no finished standard games on ${SITES[player.source]} yet.`;
+      status.textContent = `${player.username} has no recent ${kind()}games on ${SITES[player.source]}.`;
       return;
     }
     status.textContent = "";
@@ -58,7 +70,7 @@ $("find").onsubmit = async (event) => {
 
 function listGames() {
   const you = games[0][games[0].color].name;
-  $("games-title").textContent = `${you} on ${SITES[player.source]}`;
+  $("games-title").textContent = `${you} on ${SITES[player.source]}${player.speed === "all" ? "" : `, ${player.speed}`}`;
   const list = $("game-list");
   list.replaceChildren(...games.map((game, index) => {
     const rival = game[game.color === "white" ? "black" : "white"];

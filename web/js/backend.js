@@ -2,9 +2,15 @@
 //   desktop: the Python app on this computer, with native Stockfish
 //   web:     the same Python through Pyodide, with Stockfish as WebAssembly
 //
-// fetchGames(source, username), core(name, args), analyse(fens, depth, onResult, signal)
+// fetchGames(source, username, speed), core(name, args), analyse(fens, depth, onResult, signal)
 
 export const isDesktop = window.WHITE_KNIGHT === "desktop";
+
+// Chess.com counts everything under three minutes as bullet, so ultraBullet belongs there too.
+const LICHESS_SPEEDS = {
+  all: "ultraBullet,bullet,blitz,rapid,classical,correspondence",
+  rapid: "rapid", blitz: "blitz", bullet: "bullet,ultraBullet",
+};
 
 const unwrap = (answer) => {
   if (answer.error) throw new Error(answer.error);
@@ -25,8 +31,8 @@ class Desktop {
 
   warmUp() {}
 
-  async fetchGames(source, username) {
-    return unwrap(await (await this.post("/api/games", { source, username })).json());
+  async fetchGames(source, username, speed) {
+    return unwrap(await (await this.post("/api/games", { source, username, speed })).json());
   }
 
   async core(name, args) {
@@ -163,13 +169,13 @@ class Web {
     throw new Error(`${site} answered with error ${response.status}. Try again in a moment.`);
   }
 
-  async fetchGames(source, username) {
+  async fetchGames(source, username, speed) {
     const user = encodeURIComponent(username.trim().toLowerCase());
     let payload = [];
     if (source === "lichess") {
       const query = new URLSearchParams({
         max: 20, pgnInJson: true, clocks: true, opening: true,
-        perfType: "ultraBullet,bullet,blitz,rapid,classical,correspondence",
+        perfType: LICHESS_SPEEDS[speed],
       });
       const response = await this.get(`https://lichess.org/api/games/user/${user}?${query}`, "Lichess",
         { Accept: "application/x-ndjson" });
@@ -179,7 +185,8 @@ class Web {
       const { archives } = await (await this.get(`https://api.chess.com/pub/player/${user}/games/archives`, site)).json();
       for (const month of archives.slice(-12).reverse()) {
         const { games } = await (await this.get(month, site)).json();
-        payload.push(...games.filter((game) => game.rules === "chess" && game.pgn));
+        payload.push(...games.filter((game) => game.rules === "chess" && game.pgn
+          && (speed === "all" || game.time_class === speed)));
         if (payload.length >= 20) break;
       }
       payload.sort((a, b) => b.end_time - a.end_time);

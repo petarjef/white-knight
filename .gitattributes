@@ -4,3 +4,4 @@
 *.wasm binary
 *.woff2 binary
 *.ico binary
+*.wav binary

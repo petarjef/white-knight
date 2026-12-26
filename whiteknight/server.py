@@ -93,7 +93,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._reply(200, review.call(name, body).encode())
             data = json.loads(body)
             if self.path == "/api/games":
-                entries = fetch.latest(data["source"], data["username"])
+                entries = fetch.latest(data["source"], data["username"], data.get("speed", "all"))
                 return self._json({"ok": games.parse(data["source"], data["username"], entries)})
             if self.path == "/api/analyse":
                 return self._analyse(data)

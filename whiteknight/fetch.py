@@ -11,6 +11,9 @@ from . import __version__
 HEADERS = {"User-Agent": f"WhiteKnight-chess-review/{__version__}"}
 WANTED = 20
 SITES = {"chesscom": "Chess.com", "lichess": "Lichess"}
+# Each choice as Lichess names it. Chess.com counts everything under three minutes as bullet.
+SPEEDS = {"all": "ultraBullet,bullet,blitz,rapid,classical,correspondence",
+          "rapid": "rapid", "blitz": "blitz", "bullet": "bullet,ultraBullet"}
 
 
 class FetchError(RuntimeError):
@@ -32,17 +35,17 @@ def _open(url: str, site: str, accept: str = "application/json") -> bytes:
         raise FetchError(f"Could not reach {site}. Check your internet connection.") from error
 
 
-def latest(source: str, username: str) -> list[dict]:
-    """Raw API entries for the latest games, enough to fill the list."""
-    if source not in SITES:
-        raise FetchError("Unknown site.")
+def latest(source: str, username: str, speed: str = "all") -> list[dict]:
+    """Raw API entries for the latest games at one speed, enough to fill the list."""
+    if source not in SITES or speed not in SPEEDS:
+        raise FetchError("Unknown site or speed.")
     user = urllib.parse.quote(username.strip().lower(), safe="")
     if not user:
         raise FetchError("Enter a username first.")
     if source == "lichess":
         query = urllib.parse.urlencode({
             "max": WANTED, "pgnInJson": "true", "clocks": "true", "opening": "true",
-            "perfType": "ultraBullet,bullet,blitz,rapid,classical,correspondence"})
+            "perfType": SPEEDS[speed]})
         body = _open(f"https://lichess.org/api/games/user/{user}?{query}", "Lichess", "application/x-ndjson")
         return [json.loads(line) for line in body.splitlines() if line.strip()]
 
@@ -50,7 +53,8 @@ def latest(source: str, username: str) -> list[dict]:
     games: list[dict] = []
     for month in reversed(archives[-12:]):
         entries = json.loads(_open(month, "Chess.com"))["games"]
-        games += [g for g in entries if g.get("rules") == "chess" and g.get("pgn")]
+        games += [g for g in entries if g.get("rules") == "chess" and g.get("pgn")
+                  and speed in ("all", g.get("time_class"))]
         if len(games) >= WANTED:
             break
     games.sort(key=lambda g: g.get("end_time", 0), reverse=True)

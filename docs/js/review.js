@@ -3,6 +3,7 @@
 import { backend } from "./backend.js";
 import { Board } from "./board.js";
 import { LABELS, badge } from "./labels.js";
+import { play, soundOn, toggleSound } from "./sound.js";
 import { loadEvals, saveEvals } from "./store.js";
 
 const $ = (id) => document.getElementById(id);
@@ -17,10 +18,19 @@ $("next").innerHTML = icon("M9 5l7 7-7 7");
 $("last").innerHTML = icon("M6 6l6 6-6 6M16 6v12");
 $("flip").innerHTML = icon("M7 20V5M3.500 8.500L7 5l3.500 3.500M17 4v15M13.500 15.500L17 19l3.500-3.500");
 
+function drawSoundButton() {
+  const speaker = "M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z";
+  $("sound").innerHTML = icon(soundOn() ? `${speaker}M15.500 9.500a4 4 0 0 1 0 5M18 7a7.500 7.500 0 0 1 0 10` : `${speaker}M16 9.500l5 5M21 9.500l-5 5`);
+  $("sound").setAttribute("aria-label", soundOn() ? "Turn sound off" : "Turn sound on");
+  $("sound").title = `${soundOn() ? "Turn sound off" : "Turn sound on"} (M)`;
+}
+drawSoundButton();
+
 const board = new Board($("board"), (uci) => tryMove(uci));
 let state = null; // { game, report, ply, side, evals, depth }
 let running = null;
 let opened = 0;
+let heard = null; // the position last shown, so that only real moves make a sound
 
 // ---- opening a game -------------------------------------------------------
 
@@ -64,6 +74,7 @@ export async function openReview(game, depth) {
     $("report").hidden = false;
     drawReport();
     selectTab("summary");
+    heard = null;
     render();
   } catch (error) {
     if (ticket !== opened || error.name === "AbortError") return;
@@ -180,6 +191,15 @@ function evalOf(owner, fen) {
 
 // ---- drawing --------------------------------------------------------------
 
+function knock(now) {
+  const place = state.side ? state.side.base + state.side.at : state.ply;
+  if (heard && heard.fen !== now.fen) {
+    const back = place < heard.place;
+    play(back || !now.uci ? "move" : now.san.startsWith("O-O") ? "castle" : now.capture ? "capture" : "move");
+  }
+  heard = { fen: now.fen, place };
+}
+
 let drawn = 0;
 async function render() {
   const now = current();
@@ -190,6 +210,7 @@ async function render() {
     if (now.best && now.best.uci !== now.uci && now.loss > 0.02) view.arrow = now.best.uci;
   }
   board.show(view);
+  knock(now);
   if (now.eval) drawEvalbar(now.eval);
   drawVerdict(now);
   drawPlayers(state.game, state);
@@ -360,6 +381,12 @@ $("next").onclick = () => step(1);
 $("best").onclick = playBest;
 $("resume").onclick = resume;
 $("flip").onclick = flip;
+$("sound").onclick = switchSound;
+
+function switchSound() {
+  toggleSound();
+  drawSoundButton();
+}
 
 function flip() {
   if (!state) return;
@@ -385,7 +412,7 @@ $("graph").onclick = (event) => {
 document.addEventListener("keydown", (event) => {
   if ($("review").hidden || !state || event.ctrlKey || event.altKey || event.metaKey) return;
   const action = { ArrowLeft: () => step(-1), ArrowRight: () => step(1), Home: () => go(0),
-    End: () => go(state.report.moves.length), f: flip, F: flip }[event.key];
+    End: () => go(state.report.moves.length), f: flip, F: flip, m: switchSound, M: switchSound }[event.key];
   if (!action) return;
   event.preventDefault();
   action();

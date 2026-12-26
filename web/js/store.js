@@ -18,6 +18,9 @@ const write = (key, value) => {
 export const loadPlayer = () => read("player") ?? {};
 export const savePlayer = (player) => write("player", player);
 
+export const loadSound = () => read("sound") ?? true;
+export const saveSound = (on) => write("sound", on);
+
 const KEEP = 60;
 export const loadEvals = (id, depth) => read(`game:${id}:${depth}`);
 export function saveEvals(id, depth, evals) {

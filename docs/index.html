@@ -28,7 +28,14 @@
     <label class="field">Username
       <input id="username" name="username" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40">
     </label>
-    <button class="primary" type="submit">Get my last 20 games</button>
+    <fieldset class="choice four">
+      <legend>Which games?</legend>
+      <label><input type="radio" name="speed" value="all" checked><span>All</span></label>
+      <label><input type="radio" name="speed" value="rapid"><span>Rapid</span></label>
+      <label><input type="radio" name="speed" value="blitz"><span>Blitz</span></label>
+      <label><input type="radio" name="speed" value="bullet"><span>Bullet</span></label>
+    </fieldset>
+    <button class="primary" id="get" type="submit">Get my last 20 games</button>
     <p id="home-status" class="status" role="status"></p>
   </form>
 </main>
@@ -99,6 +106,7 @@
         <button id="next" aria-label="Next move" title="Next move (right arrow)"></button>
         <button id="last" aria-label="Last position" title="Last position (End)"></button>
         <button id="flip" aria-label="Flip board" title="Flip board (F)"></button>
+        <button id="sound"></button>
       </div>
     </div>
   </section>

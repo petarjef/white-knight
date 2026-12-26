@@ -4,11 +4,12 @@
 
 Free game review for your latest Chess.com and Lichess games, with no account and no paywall. It runs on Stockfish 19.
 
-- Pick Chess.com or Lichess, type a username and get the last 20 games.
+- Pick Chess.com or Lichess, type a username and get the last 20 games: all of them, or only rapid, blitz or bullet.
 - Every move is labelled: Brilliant, Great, Best, Excellent, Good, Book, Inaccuracy, Mistake, Miss or Blunder.
 - Accuracy for both players, an evaluation bar and a graph of the whole game.
 - **Best move** replaces the last move with the one Stockfish prefers.
 - Move any piece at any point to test your own idea. Accuracy and move counts stay as they were in the game.
+- Pieces land with a wooden knock. The speaker button or the M key turns it off.
 - **Resume** takes you back to where you left the game.
 
 There are two versions with the same features: a Python app for your computer and a website on GitHub Pages.
