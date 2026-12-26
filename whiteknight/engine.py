@@ -77,6 +77,13 @@ def parse_info(line: str) -> tuple[int, int, dict] | None:
     return index, depth, {kind: value, "pv": words[words.index("pv") + 1:][:12]}
 
 
+def search_limit(depth: int) -> str:
+    """Depth, with a ceiling for the few positions full of checks and repetitions that need ten times
+    the usual work to get there. It leaves about 98 in 100 positions alone."""
+    nodes = 300_000 if depth <= 12 else 1_500_000 if depth <= 16 else 6_000_000
+    return f"depth {depth} nodes {nodes}"
+
+
 class Engine:
     """One Stockfish process. Scores are from the side to move, as UCI gives them."""
 

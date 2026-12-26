@@ -63,6 +63,10 @@ class Desktop {
   }
 }
 
+// A few positions full of checks and repetitions need ten times the usual work to reach the depth.
+// This stops those early and leaves about 98 in 100 positions alone. Same numbers as in engine.py.
+const mostNodes = (depth) => (depth <= 12 ? 300_000 : depth <= 16 ? 1_500_000 : 6_000_000);
+
 class WebEngine {
   constructor() {
     this.worker = new Worker("vendor/stockfish/stockfish-19-lite-single.js");
@@ -85,7 +89,7 @@ class WebEngine {
     const lines = [];
     let reached = 0;
     await this.until("bestmove",
-      ["setoption name MultiPV value 2", `position fen ${fen}`, `go depth ${depth}`], (line) => {
+      ["setoption name MultiPV value 2", `position fen ${fen}`, `go depth ${depth} nodes ${mostNodes(depth)}`], (line) => {
         const match = line.match(/^info .*?\bdepth (\d+).*?\bmultipv (\d+) score (cp|mate) (-?\d+) (?!lowerbound|upperbound).*?\bpv (.+)$/);
         if (!match) return;
         reached = Number(match[1]);
@@ -105,7 +109,7 @@ class Web {
   }
 
   startPython() {
-    const worker = new Worker(new URL("./py-worker.js?v=98546c046c", import.meta.url), { type: "module" });
+    const worker = new Worker(new URL("./py-worker.js?v=f9132303d4", import.meta.url), { type: "module" });
     const failAll = (message) => {
       for (const { reject } of this.waiting.values()) reject(new Error(message));
       this.waiting.clear();

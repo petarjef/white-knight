@@ -9,7 +9,7 @@ from pathlib import Path
 
 from . import fetch
 from .core import games, review
-from .engine import Cancelled, EngineError, EnginePool
+from .engine import Cancelled, EngineError, EnginePool, search_limit
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 PORT = 51973  # kept stable so the window remembers the username between runs
@@ -125,7 +125,7 @@ class Handler(BaseHTTPRequestHandler):
                 gone.set()
 
         try:
-            pool.analyse_many(data["fens"], f"depth {depth}", on_done=lambda i, e: write({"index": i, "eval": e}),
+            pool.analyse_many(data["fens"], search_limit(depth), on_done=lambda i, e: write({"index": i, "eval": e}),
                               cancelled=gone.is_set)
         except Cancelled:
             pass

@@ -10,7 +10,7 @@ from whiteknight.server import App
 
 class FakePool:
     def analyse_many(self, fens, limit, on_done=None, cancelled=None):
-        assert limit == "depth 12"
+        assert limit == "depth 12 nodes 300000"
         for index in range(len(fens)):
             on_done(index, {"depth": 12, "lines": []})
 
