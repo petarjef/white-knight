@@ -1,0 +1,192 @@
+// One interface, two ways to do the work.
+//   desktop: the Python app on this computer, with native Stockfish
+//   web:     the same Python through Pyodide, with Stockfish as WebAssembly
+//
+// fetchGames(source, username), core(name, args), analyse(fens, depth, onResult, signal)
+
+export const isDesktop = window.WHITE_KNIGHT === "desktop";
+
+const unwrap = (answer) => {
+  if (answer.error) throw new Error(answer.error);
+  return answer.ok;
+};
+
+class Desktop {
+  async post(path, body, signal) {
+    try {
+      return await fetch(path, {
+        method: "POST", signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+      });
+    } catch (error) {
+      if (error.name === "AbortError") throw error;
+      throw new Error("White Knight's engine is not answering. Close the app and start it again.");
+    }
+  }
+
+  warmUp() {}
+
+  async fetchGames(source, username) {
+    return unwrap(await (await this.post("/api/games", { source, username })).json());
+  }
+
+  async core(name, args) {
+    return unwrap(await (await this.post(`/api/core/${name}`, args)).json());
+  }
+
+  async analyse(fens, depth, onResult, signal) {
+    const response = await this.post("/api/analyse", { fens, depth }, signal);
+    if (response.headers.get("Content-Type") === "application/json") return unwrap(await response.json());
+    const results = new Array(fens.length);
+    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+    let rest = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      const lines = (rest + value).split("\n");
+      rest = lines.pop();
+      for (const line of lines) {
+        const item = JSON.parse(line);
+        if (item.error) throw new Error(item.error);
+        results[item.index] = item.eval;
+        onResult?.(item.index, item.eval);
+      }
+    }
+    if (Object.keys(results).length < fens.length) throw new Error("The analysis stopped early. Try again.");
+    return results;
+  }
+}
+
+class WebEngine {
+  constructor() {
+    this.worker = new Worker("vendor/stockfish/stockfish-19-lite-single.js");
+    this.worker.onmessage = ({ data }) => this.onLine?.(String(data));
+    this.worker.onerror = () => this.fail?.(new Error("Stockfish could not start in this browser."));
+    this.ready = this.until("uciok", ["uci"])
+      .then(() => this.until("readyok", ["setoption name Hash value 32", "isready"]));
+  }
+
+  until(prefix, commands, onLine) {
+    return new Promise((resolve, reject) => {
+      this.fail = reject;
+      this.onLine = (line) => (line.startsWith(prefix) ? resolve(line) : onLine?.(line));
+      for (const command of commands) this.worker.postMessage(command);
+    });
+  }
+
+  async analyse(fen, depth) {
+    await this.ready;
+    const lines = [];
+    let reached = 0;
+    await this.until("bestmove",
+      ["setoption name MultiPV value 2", `position fen ${fen}`, `go depth ${depth}`], (line) => {
+        const match = line.match(/^info .*?\bdepth (\d+).*?\bmultipv (\d+) score (cp|mate) (-?\d+) (?!lowerbound|upperbound).*?\bpv (.+)$/);
+        if (!match) return;
+        reached = Number(match[1]);
+        lines[match[2] - 1] = { [match[3]]: Number(match[4]), pv: match[5].trim().split(/\s+/).slice(0, 12) };
+      });
+    return { depth: reached, lines: lines.filter(Boolean) };
+  }
+}
+
+class Web {
+  engines = [];
+  waiting = new Map();
+  nextId = 0;
+
+  warmUp() {
+    this.python ??= this.startPython();
+  }
+
+  startPython() {
+    const worker = new Worker(new URL("./py-worker.js", import.meta.url), { type: "module" });
+    const failAll = (message) => {
+      for (const { reject } of this.waiting.values()) reject(new Error(message));
+      this.waiting.clear();
+      this.python = null;
+    };
+    worker.onmessage = ({ data }) => {
+      const call = this.waiting.get(data.id);
+      if (!call) return;
+      this.waiting.delete(data.id);
+      if (data.failure) {
+        console.error(data.failure);
+        call.reject(new Error("The review could not be calculated. Reload the page and try again."));
+      } else call.resolve(data.answer);
+    };
+    worker.onerror = () => failAll("Python could not be loaded. Check your connection and reload the page.");
+    return worker;
+  }
+
+  async core(name, args) {
+    this.warmUp();
+    const answer = await new Promise((resolve, reject) => {
+      const id = this.nextId++;
+      this.waiting.set(id, { resolve, reject });
+      this.python.postMessage({ id, name, args });
+    });
+    return unwrap(JSON.parse(answer));
+  }
+
+  async analyse(fens, depth, onResult, signal) {
+    const size = Math.max(1, Math.min(6, Math.floor((navigator.hardwareConcurrency || 2) / 2), fens.length));
+    while (this.engines.length < size) this.engines.push({ engine: new WebEngine(), last: Promise.resolve() });
+    const results = new Array(fens.length);
+    let next = 0;
+    // Each engine works through the shared list; a new request queues behind a running one.
+    await Promise.all(this.engines.slice(0, size).map((slot) => {
+      const run = slot.last.then(async () => {
+        while (next < fens.length) {
+          signal?.throwIfAborted();
+          const index = next++;
+          results[index] = await slot.engine.analyse(fens[index], depth);
+          onResult?.(index, results[index]);
+        }
+      });
+      slot.last = run.catch(() => {});
+      return run;
+    }));
+    return results;
+  }
+
+  async get(url, site, headers) {
+    let response;
+    try {
+      response = await fetch(url, { headers });
+    } catch {
+      throw new Error(`Could not reach ${site}. Check your internet connection.`);
+    }
+    if (response.ok) return response;
+    if (response.status === 404 || response.status === 410) {
+      throw new Error(`${site} has no player with that username. Check the spelling.`);
+    }
+    if (response.status === 429) throw new Error(`${site} is limiting requests right now. Wait a minute and try again.`);
+    throw new Error(`${site} answered with error ${response.status}. Try again in a moment.`);
+  }
+
+  async fetchGames(source, username) {
+    const user = encodeURIComponent(username.trim().toLowerCase());
+    let payload = [];
+    if (source === "lichess") {
+      const query = new URLSearchParams({
+        max: 20, pgnInJson: true, clocks: true, opening: true,
+        perfType: "ultraBullet,bullet,blitz,rapid,classical,correspondence",
+      });
+      const response = await this.get(`https://lichess.org/api/games/user/${user}?${query}`, "Lichess",
+        { Accept: "application/x-ndjson" });
+      payload = (await response.text()).split("\n").filter((line) => line.trim()).map((line) => JSON.parse(line));
+    } else {
+      const site = "Chess.com";
+      const { archives } = await (await this.get(`https://api.chess.com/pub/player/${user}/games/archives`, site)).json();
+      for (const month of archives.slice(-12).reverse()) {
+        const { games } = await (await this.get(month, site)).json();
+        payload.push(...games.filter((game) => game.rules === "chess" && game.pgn));
+        if (payload.length >= 20) break;
+      }
+      payload.sort((a, b) => b.end_time - a.end_time);
+      payload = payload.slice(0, 20);
+    }
+    return this.core("games", { source, username, payload });
+  }
+}
+
+export const backend = isDesktop ? new Desktop() : new Web();

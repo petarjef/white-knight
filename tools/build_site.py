@@ -1,6 +1,9 @@
-"""Build the GitHub Pages version into site/: the web folder plus the Python review logic.
+"""Build the GitHub Pages version into docs/: the web folder plus the Python review logic.
 
     python tools/build_site.py
+
+GitHub Pages serves docs/ from the main branch, so run this and commit the result after changing
+anything in web/ or whiteknight/core/.
 """
 import shutil
 import zipfile
@@ -9,7 +12,7 @@ from pathlib import Path
 import chess
 
 ROOT = Path(__file__).resolve().parent.parent
-SITE = ROOT / "site"
+SITE = ROOT / "docs"
 SKIP = ("knight-original.png", "icon.ico")
 
 
@@ -27,7 +30,10 @@ def main() -> None:
         files[f"chess/{path.name}"] = path
     with zipfile.ZipFile(SITE / "core.zip", "w", zipfile.ZIP_DEFLATED) as bundle:
         for name, path in sorted(files.items()):
-            bundle.write(path, name)
+            # A fixed date keeps the file identical when nothing changed.
+            entry = zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0))
+            entry.compress_type = zipfile.ZIP_DEFLATED
+            bundle.writestr(entry, path.read_bytes().replace(b"\r\n", b"\n"))
     size = sum(path.stat().st_size for path in SITE.rglob("*") if path.is_file())
     print(f"{SITE} ({size / 1e6:.1f} MB)")
 

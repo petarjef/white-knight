@@ -33,7 +33,7 @@ Add `--browser` to open it in your browser instead of a window. Set `STOCKFISH_P
 
 ## The website
 
-In the repository settings, open **Pages** and set **Source** to **GitHub Actions**. Every push to `main` then runs the tests and publishes the site.
+Open it at [petarjef.github.io/white-knight](https://petarjef.github.io/white-knight/). GitHub Pages publishes the `docs` folder of the `main` branch.
 
 The site runs the same Python code in your browser through [Pyodide](https://pyodide.org), with a smaller build of Stockfish 19. That build is weaker and slower than the one on your computer. In a test on 30 games, its accuracy was just as close to Chess.com's, but about 3 in 10 move labels differed from the app's.
 
@@ -48,7 +48,7 @@ Labels from Excellent to Blunder use the expected-points limits Chess.com has pu
 ```
 python -m pip install -r requirements.txt pytest
 python -m pytest
-python tools/build_site.py    # builds the website into site/
+python tools/build_site.py    # builds the website into docs/
 ```
 
 | Folder | What it holds |
@@ -56,6 +56,7 @@ python tools/build_site.py    # builds the website into site/
 | `whiteknight/core` | Review logic, shared by the app and the website |
 | `whiteknight` | The app: window, local server, Stockfish, game download |
 | `web` | The interface, shared by both |
+| `docs` | The built website. Do not edit it by hand, run `tools/build_site.py` |
 | `tools` | Scripts that build the website, the images and the opening list |
 
 ## Licence and credits
