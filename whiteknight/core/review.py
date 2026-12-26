@@ -1,0 +1,182 @@
+"""Reviews a whole game, and single moves tried out along the way.
+
+Every function takes and returns plain JSON data; `call` is the one entry point
+that both the desktop server and the browser version use.
+"""
+from __future__ import annotations
+
+import io
+import json
+
+import chess
+import chess.pgn
+
+from . import book, games
+from .classify import LABELS, judge, position_eval
+from .scoring import accuracy, flip, win_chance
+
+
+class ReviewError(ValueError):
+    """A problem worth showing to the user as it is."""
+
+
+def _read(pgn: str) -> chess.pgn.Game:
+    game = chess.pgn.read_game(io.StringIO(pgn))
+    if game is None or not game.variations:
+        raise ReviewError("This game has no moves to review.")
+    if game.errors:
+        raise ReviewError("The moves of this game could not be read.")
+    return game
+
+
+def prepare(pgn: str) -> dict:
+    """The positions the engine has to look at, in game order."""
+    game = _read(pgn)
+    board = game.board()
+    fens = [board.fen()]
+    for move in game.mainline_moves():
+        board.push(move)
+        fens.append(board.fen())
+    return {"fens": fens}
+
+
+def _score_text(white_score: dict, winner: str | None = None) -> str:
+    if winner:
+        return "1-0" if winner == "white" else "0-1"
+    if "mate" in white_score:
+        return f"{'-' if white_score['mate'] < 0 else ''}M{abs(white_score['mate'])}"
+    return f"{white_score['cp'] / 100:+.2f}" if white_score["cp"] else "0.00"
+
+
+def _san_line(board: chess.Board, moves: list[str], limit: int = 8) -> list[str]:
+    board = board.copy(stack=False)
+    line = []
+    for uci in moves[:limit]:
+        move = chess.Move.from_uci(uci)
+        if move not in board.legal_moves:
+            break
+        line.append(board.san(move))
+        board.push(move)
+    return line
+
+
+def _describe(board: chess.Board, evaluation: dict) -> dict:
+    """A position as the interface shows it. Scores here are from White's side."""
+    score = evaluation["score"]
+    white = score if board.turn == chess.WHITE else flip(score)
+    winner = None
+    if board.is_checkmate():
+        winner = "black" if board.turn == chess.WHITE else "white"
+        white = {"mate": 1 if winner == "white" else -1}
+    lines = []
+    for line in evaluation["lines"]:
+        own = {"mate": line["mate"]} if "mate" in line else {"cp": line["cp"]}
+        lines.append({"uci": line["pv"][0], "san": _san_line(board, line["pv"]),
+                      "text": _score_text(own if board.turn == chess.WHITE else flip(own))})
+    return {"white_win": win_chance(white), "text": _score_text(white, winner), "lines": lines}
+
+
+def position(fen: str) -> dict:
+    """What the board needs to know to let someone move."""
+    board = chess.Board(fen)
+    moves: dict[str, list[str]] = {}
+    for move in board.legal_moves:
+        targets = moves.setdefault(chess.square_name(move.from_square), [])
+        target = chess.square_name(move.to_square)
+        if target not in targets:
+            targets.append(target)
+    promotions = sorted({move.uci()[:4] for move in board.legal_moves if move.promotion})
+    over = "checkmate" if board.is_checkmate() else "stalemate" if board.is_stalemate() else None
+    return {"fen": fen, "turn": "white" if board.turn else "black", "moves": moves, "promotions": promotions,
+            "check": chess.square_name(board.king(board.turn)) if board.is_check() else None, "over": over}
+
+
+def play(fen: str, uci: str) -> dict:
+    board = chess.Board(fen)
+    try:
+        move = chess.Move.from_uci(uci)
+    except ValueError as error:
+        raise ReviewError("That is not a legal move here.") from error
+    if move not in board.legal_moves:
+        raise ReviewError("That is not a legal move here.")
+    san, capture = board.san(move), board.is_capture(move)
+    ply = board.ply()
+    board.push(move)
+    return {"uci": uci, "san": san, "capture": capture, "ply": ply + 1, "fen": board.fen()}
+
+
+def describe(fen: str, analysis: dict | None) -> dict:
+    board = chess.Board(fen)
+    return _describe(board, position_eval(board, analysis))
+
+
+def judge_move(fen: str, uci: str, before: dict | None, after: dict | None, previous: dict | None = None) -> dict:
+    """Label a move tried out during the review. `previous` is the move that led to `fen`, if known."""
+    board = chess.Board(fen)
+    move = chess.Move.from_uci(uci)
+    follow = board.copy(stack=False)
+    follow.push(move)
+    start, end = position_eval(board, before), position_eval(follow, after)
+    previous = previous or {}
+    verdict = judge(board, move, start, end, previous.get("loss", 0.0),
+                    chess.Move.from_uci(previous["uci"]) if previous.get("uci") else None,
+                    bool(previous.get("capture")))
+    return verdict | _best(board, start) | {"eval": _describe(follow, end)}
+
+
+def _best(board: chess.Board, evaluation: dict) -> dict:
+    if not evaluation["lines"]:
+        return {"best": None}
+    pv = evaluation["lines"][0]["pv"]
+    return {"best": {"uci": pv[0], "san": board.san(chess.Move.from_uci(pv[0])), "line": _san_line(board, pv)}}
+
+
+def review(pgn: str, evals: list[dict]) -> dict:
+    game = _read(pgn)
+    board = game.board()
+    start = {"fen": board.fen(), "eval": describe(board.fen(), evals[0])}
+    before = position_eval(board, evals[0])
+    moves, sides = [], {"white": [], "black": []}
+    opening = None
+    previous: dict = {}
+    previous_move = None
+
+    for index, node in enumerate(game.mainline(), start=1):
+        move, color = node.move, "white" if board.turn else "black"
+        entry = {"uci": move.uci(), "san": board.san(move), "capture": board.is_capture(move),
+                 "color": color, "number": board.fullmove_number, "clock": node.clock()}
+        after_board = node.board()
+        after = position_eval(after_board, evals[index])
+        verdict = judge(board, move, before, after, previous.get("loss", 0.0), previous_move,
+                        bool(previous.get("capture")))
+        # A transposition back into theory later in the game is not a book move any more.
+        if verdict["label"] == "book" and any(m["label"] != "book" for m in moves):
+            verdict = judge(board, move, before, after, previous.get("loss", 0.0), previous_move,
+                            bool(previous.get("capture")), allow_book=False)
+        entry |= verdict | _best(board, before)
+        entry["fen"] = after_board.fen()
+        entry["eval"] = _describe(after_board, after)
+        opening = book.opening_name(after_board) or opening
+        moves.append(entry)
+        sides[color].append((before["score"], flip(after["score"]), entry["loss"] == 0))
+        previous, previous_move, before, board = entry, move, after, after_board
+
+    return {
+        "start": start, "moves": moves,
+        "opening": {"eco": opening[0], "name": opening[1]} if opening else None,
+        "accuracy": {color: accuracy(done) for color, done in sides.items()},
+        "counts": {color: {label: sum(m["label"] == label and m["color"] == color for m in moves)
+                           for label in LABELS} for color in sides},
+    }
+
+
+FUNCTIONS = {"games": games.parse, "prepare": prepare, "review": review, "position": position,
+             "play": play, "describe": describe, "judge": judge_move}
+
+
+def call(name: str, arguments: str) -> str:
+    """Run one function with JSON arguments: {"ok": result} or {"error": message}."""
+    try:
+        return json.dumps({"ok": FUNCTIONS[name](**json.loads(arguments))})
+    except ReviewError as error:
+        return json.dumps({"error": str(error)})
