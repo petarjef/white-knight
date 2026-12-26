@@ -65,6 +65,6 @@ White Knight is under the GPL-3.0, see [LICENSE](LICENSE). It includes or uses:
 - [Stockfish](https://stockfishchess.org) and [Stockfish.js](https://github.com/nmrugg/stockfish.js), GPL-3.0
 - [python-chess](https://github.com/niklasf/python-chess), GPL-3.0, and its chess pieces by Colin M.L. Burnett
 - [Lichess chess openings](https://github.com/lichess-org/chess-openings), CC0
-- [Alegreya Sans](https://github.com/huertatipografica/Alegreya-Sans) by Juan Pablo del Peral, SIL Open Font License
+- [Montserrat](https://github.com/JulietaUla/Montserrat) by Julieta Ulanovsky and the Montserrat project, SIL Open Font License
 
 White Knight is not connected to Chess.com or Lichess.
