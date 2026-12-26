@@ -63,6 +63,9 @@ jobs:
           chmod +x engine/stockfish
           printf "uci\nquit\n" | engine/stockfish | tail -1
       - run: pyinstaller --noconfirm packaging/whiteknight.spec
+      - name: Add Stockfish and sign
+        run: |
+          sh -x packaging/finish_mac.sh > finish.txt 2>&1 || { echo "::error::$(tail -8 finish.txt | tr '\n' '|')"; exit 1; }
       - run: python packaging/try_app.py "dist/White Knight.app/Contents/MacOS/White Knight"
       - name: Make the disk image
         run: |

@@ -36,7 +36,7 @@ def check(command):
             raise AssertionError("The app never answered")
         assert "White Knight" in page
         result = json.loads(ask("/api/analyse", {"fens": [START], "depth": 12}).splitlines()[0])
-        assert result["eval"]["lines"], result
+        assert result.get("eval", {}).get("lines"), result
         assert "ok" in json.loads(ask("/api/core/position", {"fen": START}))
         time.sleep(4)
         assert app.poll() is None, "The window did not stay open"

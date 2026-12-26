@@ -22,7 +22,7 @@ body {
 }
 h1, h2, p, ul, ol { margin: 0; padding: 0; }
 ul, ol { list-style: none; }
-button, input, select { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; background: none; padding: 0; }
 button:disabled { cursor: default; }
 :focus-visible { outline: 3px solid var(--maple); outline-offset: 2px; }
@@ -63,8 +63,14 @@ h1:focus { outline: none; }
 .choice label:last-of-type span { border-radius: 0 6px 6px 0; }
 .choice input:checked + span { background: var(--ivory); color: var(--ink); }
 .choice input:focus-visible + span { outline: 3px solid var(--maple); outline-offset: 2px; }
-.field input { display: block; width: 100%; margin-top: .4rem; padding: .75rem .9rem; font-size: 1.1rem; border: 2px solid var(--seam); border-radius: 6px; background: var(--felt-deep); }
+.field input, .paste textarea { display: block; width: 100%; margin-top: .4rem; padding: .75rem .9rem; font-size: 1.1rem; border: 2px solid var(--seam); border-radius: 6px; background: var(--felt-deep); }
 .home-form .primary { padding: .9rem; font-size: 1.05rem; }
+.link { padding: .2rem 0; justify-self: start; background: none; border: 0; color: var(--maple); font-weight: 600; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
+.paste { display: grid; gap: .8rem; max-width: 46rem; }
+.paste p:not(.status) { color: var(--muted); }
+.paste textarea { margin: 0; font-size: 1rem; resize: vertical; }
+.paste .primary { justify-self: start; padding: .8rem 1.6rem; }
+.late { margin-top: 1.2rem; color: var(--muted); }
 .get-app { color: var(--muted); font-size: .92rem; }
 .get-app a { color: var(--maple); font-weight: 600; }
 .status { min-height: 1.4em; color: var(--maple); }

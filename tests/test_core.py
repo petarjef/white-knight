@@ -172,3 +172,40 @@ def test_estimated_rating():
     assert abs(estimated_rating(1500, 100, 3, 1) - 1500) < 300  # three moves say little
     result = review.review('[WhiteElo "900"]\n[BlackElo "?"]\n' + PGN.lstrip(), EVALS)
     assert result["estimate"]["white"] < 900 and result["estimate"]["black"] is None
+
+
+def test_reading_a_pasted_game():
+    chesscom = """[Event "Live Chess"]
+[White "Ann"]
+[Black "Bob"]
+[Result "1-0"]
+[WhiteElo "1200"]
+
+1. e4 {[%clk 0:10:00]} 1... e5 {[%clk 0:09:58]} 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0
+
+[White "Someone"]
+
+1. d4 d5 *
+"""
+    game = review.read_pgn(chesscom, "BOB ")
+    assert (game["white"], game["black"]) == ({"name": "Ann", "rating": 1200}, {"name": "Bob", "rating": None})
+    assert game["color"] == "black"
+    assert len(review.prepare(game["pgn"])["fens"]) == 8
+    # Only the moves, copied with blank lines between them.
+    bare = review.read_pgn("1. e4 e5 2. Qh5 Nc6\n\n3. Bc4 Nf6\n\n4. Qxf7#")
+    assert (bare["white"]["name"], bare["black"]["name"], bare["color"]) == ("White", "Black", "white")
+    assert bare["id"] == game["id"]
+
+
+@pytest.mark.parametrize("text, message", [
+    ("https://www.chess.com/game/live/1", "not its link"),
+    ("", "no game"),
+    ("[White \"Ann\"]\n\n*", "no game"),
+    ("1. e4 e5 2. Ke3 Nc6", "Move 2 "),
+    ("1. e4 -- 2. d4 *", "Move "),
+    ("[Variant \"Chess960\"]\n\n1. e4 e5 *", "standard chess"),
+    ("[FEN \"nonsense\"]\n\n1. e4 e5 *", "Move 1 "),
+])
+def test_a_paste_that_is_not_a_game_is_explained(text, message):
+    with pytest.raises(review.ReviewError, match=message):
+        review.read_pgn(text)

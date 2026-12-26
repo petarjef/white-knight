@@ -5,8 +5,10 @@ that both the desktop server and the browser version use.
 """
 from __future__ import annotations
 
+import hashlib
 import io
 import json
+import re
 
 import chess
 import chess.pgn
@@ -43,6 +45,42 @@ def prepare(pgn: str) -> dict:
         board.push(move)
         fens.append(board.fen())
     return {"fens": fens}
+
+
+def _first_game(text: str) -> str:
+    """The first game in a pasted text, without the blank lines and odd spaces that copying can add."""
+    headers, moves = [], []
+    for line in text.replace("\ufeff", "").replace("\xa0", " ").splitlines():
+        line = line.strip()
+        if re.match(r'\[\w+\s+"', line):
+            if moves:
+                break
+            headers.append(line)
+        elif line:
+            moves.append(line)
+    return "\n".join([*headers, "", *moves, ""])
+
+
+def read_pgn(pgn: str, username: str = "") -> dict:
+    """A pasted game, in the same shape as one from Chess.com or Lichess."""
+    pgn = _first_game(pgn)
+    game = chess.pgn.read_game(io.StringIO(pgn))
+    if game is None or not (game.variations or game.errors):
+        raise ReviewError("There is no game in this text. Copy the PGN of the game, not its link.")
+    if game.headers.get("Variant", "Standard").lower() not in ("standard", "chess", "from position"):
+        raise ReviewError("Only standard chess can be reviewed, not other variants.")
+    moves = list(game.mainline_moves())
+    if game.errors or not all(moves):
+        raise ReviewError(f"Move {len(moves) // 2 + 1} could not be read. Copy the whole PGN and paste it again.")
+    names = {color: game.headers.get(color.title(), "?") for color in ("white", "black")}
+    played = " ".join([game.board().fen(), *(move.uci() for move in moves)])
+    you = username.strip().lower()
+    return {
+        "id": "pgn-" + hashlib.sha256(played.encode()).hexdigest()[:20], "source": "pgn", "pgn": pgn,
+        "color": "black" if you and names["black"].lower() == you else "white",
+        **{color: {"name": color.title() if name in ("", "?") else name, "rating": _rating(game, f"{color.title()}Elo")}
+           for color, name in names.items()},
+    }
 
 
 def _score_text(white_score: dict, winner: str | None = None) -> str:
@@ -181,7 +219,7 @@ def review(pgn: str, evals: list[dict]) -> dict:
     }
 
 
-FUNCTIONS = {"games": games.parse, "prepare": prepare, "review": review, "position": position,
+FUNCTIONS = {"games": games.parse, "read_pgn": read_pgn, "prepare": prepare, "review": review, "position": position,
              "play": play, "describe": describe, "judge": judge_move}
 
 

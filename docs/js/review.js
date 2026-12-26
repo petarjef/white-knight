@@ -1,10 +1,10 @@
 // The review screen. The game's own moves, accuracy and counts never change here; moves the
 // player tries out live in `side`, a separate line that Resume throws away.
-import { backend } from "./backend.js?v=ad6054e751";
-import { Board } from "./board.js?v=ad6054e751";
-import { LABELS, badge } from "./labels.js?v=ad6054e751";
-import { play, soundOn, toggleSound } from "./sound.js?v=ad6054e751";
-import { loadEvals, saveEvals } from "./store.js?v=ad6054e751";
+import { backend } from "./backend.js?v=2882d7fe24";
+import { Board } from "./board.js?v=2882d7fe24";
+import { LABELS, badge } from "./labels.js?v=2882d7fe24";
+import { play, soundOn, toggleSound } from "./sound.js?v=2882d7fe24";
+import { loadEvals, saveEvals } from "./store.js?v=2882d7fe24";
 
 const $ = (id) => document.getElementById(id);
 const escape = (value) => String(value).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);

@@ -13,9 +13,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="White Knight">
-<link rel="stylesheet" href="style.css?v=ad6054e751">
-<script src="js/runtime.js?v=ad6054e751"></script>
-<script type="module" src="js/app.js?v=ad6054e751"></script>
+<link rel="stylesheet" href="style.css?v=2882d7fe24">
+<script src="js/runtime.js?v=2882d7fe24"></script>
+<script type="module" src="js/app.js?v=2882d7fe24"></script>
 </head>
 <body>
 
@@ -40,6 +40,7 @@
       <label><input type="radio" name="speed" value="bullet"><span>Bullet</span></label>
     </fieldset>
     <button class="primary" id="get" type="submit">Get my last 20 games</button>
+    <button class="link" type="button" data-paste>Or paste a game as PGN</button>
     <p id="home-status" class="status" role="status"></p>
     <p id="get-app" class="get-app" hidden></p>
   </form>
@@ -52,6 +53,22 @@
   </header>
   <h1 id="games-title" tabindex="-1"></h1>
   <ul id="game-list"></ul>
+  <p id="late" class="late" hidden>Is your newest game missing? Chess.com can take up to 12 hours to share it. <button class="link" data-paste>Paste its PGN</button> to review it now.</p>
+</main>
+
+<main id="paste" class="games" hidden>
+  <header class="bar">
+    <button class="back" data-back><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 5.500L8 12l6.500 6.500" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/></svg>Back</button>
+    <button class="brand" data-home><img src="assets/icon.png" alt="" width="40" height="40">White Knight</button>
+  </header>
+  <h1>Paste a game</h1>
+  <form id="paste-form" class="paste">
+    <label class="field" for="pgn">PGN of the game</label>
+    <p id="pgn-help">On Chess.com, open the game, choose Share, then PGN, and copy the text. On Lichess, copy the PGN from the game's analysis board. If there are several games, the first one is reviewed.</p>
+    <textarea id="pgn" rows="12" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="pgn-help"></textarea>
+    <button class="primary" type="submit">Review this game</button>
+    <p id="paste-status" class="status" role="status"></p>
+  </form>
 </main>
 
 <main id="review" class="review" hidden>

@@ -29,6 +29,7 @@ The apps are free and not signed with a paid certificate, so your device asks on
 ## What it does
 
 - Gets your last 20 games: all of them, or only rapid, blitz or bullet.
+- Reviews any game you paste as PGN. Chess.com can take up to 12 hours to share a new game, so this is the quickest way to review one you just played.
 - Labels every move: Brilliant, Great, Tricky, Best, Excellent, Good, Book, Inaccuracy, Mistake, Miss or Blunder.
 - Shows accuracy and estimated Elo for both players, an evaluation bar and a graph of the game.
 - **Best move** replaces the last move with the one Stockfish prefers.

@@ -8,31 +8,32 @@ const SITES = { chesscom: "Chess.com", lichess: "Lichess" };
 const SPEEDS = ["all", "rapid", "blitz", "bullet"];
 const player = { source: "chesscom", username: "", speed: "all", ...loadPlayer() };
 let games = [];
+let pasted = null;
 
 // Each screen is a step in the browser's history, so its own Back button and the phone's work too.
-const SCREENS = ["home", "games", "review"];
-let current = "home";
+const SCREENS = ["home", "games", "paste", "review"];
 
 function show(screen) {
   for (const id of SCREENS) $(id).hidden = id !== screen;
   if (screen !== "review") leaveReview();
-  current = screen;
   scrollTo(0, 0);
 }
 
 function go(screen, game) {
-  history.pushState({ screen, game }, "");
+  history.pushState({ screen, game, steps: (history.state?.steps ?? 0) + 1 }, "");
   show(screen);
 }
 
 const goBack = (steps = 1) => history.go(-steps);
 
 addEventListener("popstate", ({ state }) => {
-  const screen = games.length ? state?.screen ?? "home" : "home";
-  show(screen);
-  if (screen === "review") openReview(games[state.game] ?? games[0]);
+  // After a reload the games are gone, so there is nothing to show but the first screen.
+  const game = state?.game === "pasted" ? pasted : games[state?.game];
+  const ready = { games: games.length, paste: true, review: game }[state?.screen];
+  show(ready ? state.screen : "home");
+  if (ready && state.screen === "review") openReview(game);
 });
-history.replaceState({ screen: "home" }, "");
+history.replaceState({ screen: "home", steps: 0 }, "");
 
 $("pitch").textContent = `Free review of your latest games, with no account. Stockfish 19 runs ${
   isDesktop ? "on this computer" : isWebsite ? "right here in your browser" : "on this phone"}.`;
@@ -85,6 +86,7 @@ $("find").onsubmit = async (event) => {
 function listGames() {
   const you = games[0][games[0].color].name;
   $("games-title").textContent = `${you} on ${SITES[player.source]}${player.speed === "all" ? "" : `, ${player.speed}`}`;
+  $("late").hidden = player.source !== "chesscom";
   const list = $("game-list");
   list.replaceChildren(...games.map((game, index) => {
     const rival = game[game.color === "white" ? "black" : "white"];
@@ -117,7 +119,39 @@ $("game-list").onclick = ({ target }) => {
   go("review", Number(button.dataset.index));
   openReview(games[button.dataset.index]);
 };
-for (const button of document.querySelectorAll("[data-home]")) button.onclick = () => goBack(SCREENS.indexOf(current));
+for (const button of document.querySelectorAll("[data-paste]")) {
+  button.onclick = () => {
+    backend.warmUp();
+    go("paste");
+    $("pgn").focus();
+  };
+}
+$("pgn").oninput = () => { $("paste-status").textContent = ""; };
+$("paste-form").onsubmit = async (event) => {
+  event.preventDefault();
+  const status = $("paste-status");
+  const button = event.target.querySelector("button");
+  if (!$("pgn").value.trim()) {
+    status.textContent = "Paste the PGN of a game first.";
+    $("pgn").focus();
+    return;
+  }
+  button.disabled = true;
+  status.textContent = "Reading the game.";
+  try {
+    const game = await backend.core("read_pgn", { pgn: $("pgn").value, username: $("username").value });
+    status.textContent = "";
+    if ($("paste").hidden) return; // left while it was being read
+    pasted = game;
+    go("review", "pasted");
+    openReview(game);
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+};
+for (const button of document.querySelectorAll("[data-home]")) button.onclick = () => goBack(history.state.steps);
 for (const button of document.querySelectorAll("[data-back]")) button.onclick = () => goBack();
 $("cancel").onclick = () => goBack();
 

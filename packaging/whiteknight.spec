@@ -1,18 +1,21 @@
 # pyinstaller packaging/whiteknight.spec
 # Needs Stockfish in engine/. Everything the app uses goes along, so nothing else has to be installed.
+# On a Mac, packaging/finish_mac.sh adds Stockfish afterwards: PyInstaller would cut the official file,
+# which holds a version for each kind of processor, down to one of them.
 import sys
 import tomllib
 from pathlib import Path
 
 ROOT = Path(SPECPATH).parent
 VERSION = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
-ENGINE = ROOT / "engine" / ("stockfish.exe" if sys.platform == "win32" else "stockfish")
+ENGINE = [] if sys.platform == "darwin" else [
+    (str(ROOT / "engine" / ("stockfish.exe" if sys.platform == "win32" else "stockfish")), "engine")]
 NAME = "White Knight"
 
 analysis = Analysis(
     [str(ROOT / "packaging" / "start.py")],
     pathex=[str(ROOT)],
-    binaries=[(str(ENGINE), "engine")],
+    binaries=ENGINE,
     datas=[(str(ROOT / "web"), "web"), (str(ROOT / "whiteknight" / "core" / "data"), "whiteknight/core/data"),
            (str(ROOT / "LICENSE"), ".")],
     excludes=["tkinter", "numpy", "PIL"],
