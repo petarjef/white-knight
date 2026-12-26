@@ -161,7 +161,7 @@ function offerApp() {
   const box = $("get-app");
   const link = (text, file) => {
     const node = document.createElement("a");
-    node.href = `https://github.com/petarjef/white-knight/releases/latest${file ? `/download/${file}` : ""}`;
+    node.href = `https://github.com/petarjef/white-knight/releases/latest/download/${file}`;
     node.textContent = text;
     return node;
   };
@@ -170,7 +170,6 @@ function offerApp() {
     box.textContent = "To use it as an app, tap Share and then Add to Home Screen.";
   } else if (/Android/.test(agent)) box.append(link("Download the Android app", "White-Knight-Android.apk"));
   else if (/Windows/.test(agent)) box.append(link("Download the Windows app", "White-Knight-Windows.exe"), " It is faster and stronger.");
-  else if (/Macintosh/.test(agent)) box.append(link("Download the Mac app"), " It is faster and stronger.");
   else return;
   box.hidden = false;
 }

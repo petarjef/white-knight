@@ -44,42 +44,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: windows, path: dist/White-Knight-Windows.exe, if-no-files-found: error }
 
-  mac:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { runner: macos-latest, chip: Apple-Silicon }
-          - { runner: macos-15-intel, chip: Intel }
-    runs-on: ${{ matrix.runner }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.13" }
-      - run: pip install -r requirements.txt pyinstaller pillow
-      - name: Get Stockfish
-        run: |
-          curl -fsSL -o stockfish.tar.gz $STOCKFISH/stockfish-macos-universal.tar.gz
-          echo "a1f0e3bcc5a6927a11fe6fc8e54a779754645f3c2bae2cf13420fd1957adaa77  stockfish.tar.gz" | shasum -a 256 -c
-          mkdir unpacked engine
-          tar -xzf stockfish.tar.gz -C unpacked
-          cp "$(find unpacked -type f -name 'stockfish*' -size +20M | head -1)" engine/stockfish
-          chmod +x engine/stockfish
-          printf "uci\nquit\n" | engine/stockfish | tail -1
-      - run: pyinstaller --noconfirm packaging/whiteknight.spec
-      - name: Add Stockfish and sign
-        run: |
-          sh -x packaging/finish_mac.sh > finish.txt 2>&1 || { echo "::error::$(tail -8 finish.txt | tr '\n' '|')"; exit 1; }
-      - run: python packaging/try_app.py "dist/White Knight.app/Contents/MacOS/White Knight"
-      - name: Make the disk image
-        run: |
-          mkdir image
-          cp -R "dist/White Knight.app" image/
-          ln -s /Applications image/Applications
-          hdiutil create -volname "White Knight" -srcfolder image -format UDZO "White-Knight-Mac-${{ matrix.chip }}.dmg"
-      - uses: actions/upload-artifact@v4
-        with: { name: "mac-${{ matrix.chip }}", path: "*.dmg", if-no-files-found: error }
-
   android:
     runs-on: ubuntu-latest
     steps:
@@ -126,7 +90,7 @@ jobs:
       - run: python packaging/try_iphone.py
 
   publish:
-    needs: [windows, mac, android, iphone]
+    needs: [windows, android, iphone]
     runs-on: ubuntu-latest
     permissions:
       contents: write

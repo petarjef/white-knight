@@ -1,7 +1,7 @@
 // The first two screens: finding a player and choosing a game.
-import { backend, isDesktop, isWebsite } from "./backend.js?v=2882d7fe24";
-import { leaveReview, openReview } from "./review.js?v=2882d7fe24";
-import { loadPlayer, savePlayer } from "./store.js?v=2882d7fe24";
+import { backend, isDesktop, isWebsite } from "./backend.js?v=db72f9d8be";
+import { leaveReview, openReview } from "./review.js?v=db72f9d8be";
+import { loadPlayer, savePlayer } from "./store.js?v=db72f9d8be";
 
 const $ = (id) => document.getElementById(id);
 const SITES = { chesscom: "Chess.com", lichess: "Lichess" };
@@ -161,7 +161,7 @@ function offerApp() {
   const box = $("get-app");
   const link = (text, file) => {
     const node = document.createElement("a");
-    node.href = `https://github.com/petarjef/white-knight/releases/latest${file ? `/download/${file}` : ""}`;
+    node.href = `https://github.com/petarjef/white-knight/releases/latest/download/${file}`;
     node.textContent = text;
     return node;
   };
@@ -170,12 +170,11 @@ function offerApp() {
     box.textContent = "To use it as an app, tap Share and then Add to Home Screen.";
   } else if (/Android/.test(agent)) box.append(link("Download the Android app", "White-Knight-Android.apk"));
   else if (/Windows/.test(agent)) box.append(link("Download the Windows app", "White-Knight-Windows.exe"), " It is faster and stronger.");
-  else if (/Macintosh/.test(agent)) box.append(link("Download the Mac app"), " It is faster and stronger.");
   else return;
   box.hidden = false;
 }
 
 if (isWebsite) {
   if (!matchMedia("(display-mode: standalone)").matches && !navigator.standalone) offerApp();
-  navigator.serviceWorker?.register("sw.js?v=2882d7fe24").catch((error) => console.warn("Offline copy unavailable:", error));
+  navigator.serviceWorker?.register("sw.js?v=db72f9d8be").catch((error) => console.warn("Offline copy unavailable:", error));
 }

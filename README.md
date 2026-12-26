@@ -11,19 +11,16 @@
 | Device | Get it |
 | --- | --- |
 | Windows 10 or 11 | [White-Knight-Windows.exe](https://github.com/petarjef/white-knight/releases/latest/download/White-Knight-Windows.exe) |
-| Mac, M1 chip or newer | [White-Knight-Mac-Apple-Silicon.dmg](https://github.com/petarjef/white-knight/releases/latest/download/White-Knight-Mac-Apple-Silicon.dmg) |
-| Mac, Intel chip | [White-Knight-Mac-Intel.dmg](https://github.com/petarjef/white-knight/releases/latest/download/White-Knight-Mac-Intel.dmg) |
 | Android 8 or newer | [White-Knight-Android.apk](https://github.com/petarjef/white-knight/releases/latest/download/White-Knight-Android.apk) |
 | iPhone and iPad | Open [the website](https://petarjef.github.io/white-knight/) in Safari, tap **Share**, then **Add to Home Screen** |
 
-Don't want to install anything? Use it at [petarjef.github.io/white-knight](https://petarjef.github.io/white-knight/).
+On a Mac or Linux, or if you don't want to install anything, use it at [petarjef.github.io/white-knight](https://petarjef.github.io/white-knight/).
 
 ### The first time you open it
 
 The apps are free and not signed with a paid certificate, so your device asks once whether you trust them.
 
 - **Windows:** choose **More info**, then **Run anyway**.
-- **Mac:** drag the app to Applications and open it. When it is blocked, go to **System Settings**, **Privacy & Security**, and choose **Open Anyway**.
 - **Android:** allow your browser to install apps when it asks.
 
 ## What it does
@@ -35,7 +32,7 @@ The apps are free and not signed with a paid certificate, so your device asks on
 - **Best move** replaces the last move with the one Stockfish prefers.
 - Lets you move any piece at any point to try your own idea. **Resume** takes you back to the game, and its accuracy and counts never change.
 
-The Windows and Mac apps run the full Stockfish. The website, Android and iPhone use a smaller one inside the browser, which is weaker and takes longer.
+The Windows app runs the full Stockfish. The website, Android and iPhone use a smaller one inside the browser, which is weaker and takes longer.
 
 ## How close is it to Chess.com?
 
@@ -54,7 +51,7 @@ The same game always gets the same review in the same version. The apps and the 
 
 ### Run it from the code
 
-You need Python 3.11 or newer and [Stockfish](https://stockfishchess.org/download/). On Windows, put the Stockfish zip in this folder and double-click `White Knight.bat`. On macOS or Linux, install Stockfish so that `stockfish` works in a terminal, then:
+You need Python 3.11 or newer and [Stockfish](https://stockfishchess.org/download/). On Windows, put the Stockfish zip in this folder and double-click `White Knight.bat`. On other systems, install Stockfish so that `stockfish` works in a terminal, then:
 
 ```
 python3 -m venv .venv
@@ -81,7 +78,7 @@ GitHub Pages publishes `docs` from the `main` branch. A tag such as `v1.1.0` mak
 | `web` | The interface, shared by every version |
 | `docs` | The built website. Do not edit it by hand, run `tools/build_site.py` |
 | `android` | The Android app, which carries the website inside it |
-| `packaging` | What turns the code into Windows and Mac apps, and the checks for all of them |
+| `packaging` | What turns the code into the Windows app, and the checks for every version |
 | `tools` | Scripts that make the website, images, sounds and opening list |
 
 The website runs the same Python code through [Pyodide](https://pyodide.org).
