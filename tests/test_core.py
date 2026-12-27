@@ -6,11 +6,14 @@ import pytest
 from whiteknight.core import games, review
 from whiteknight.core.classify import judge, position_eval
 from whiteknight.core.scoring import accuracy, flip, win_chance, estimated_rating
-from whiteknight.core.tactics import capture_gain, is_sacrifice, won_back
+from whiteknight.core.tactics import capture_gain, given_up, won_back
 
 
 def line(uci, cp=None, mate=None):
     return ({"cp": cp} if mate is None else {"mate": mate}) | {"pv": [uci]}
+
+
+GREEK = "r1bq1rk1/pppn1ppp/4p3/3pP3/1b1P4/2NB1N2/PPP2PPP/R1BQK2R w KQ - 0 1"
 
 
 def label(fen, uci, before, after, **extra):
@@ -27,6 +30,10 @@ def test_win_chance_is_symmetric_and_mate_is_certain():
     assert win_chance({"cp": 150}) + win_chance({"cp": -150}) == pytest.approx(1)
     assert win_chance({"mate": 3}) == 1 and win_chance({"mate": -3}) == 0 and win_chance({"mate": 0}) == 0
     assert flip({"mate": 0}) == {"mate": 1}
+    # The same lead is worth less in weaker hands, and a mate is a mate for everyone.
+    chances = [win_chance({"cp": 300}, rating) for rating in (0, 800, 1500, 2300, 2800)]
+    assert chances == sorted(chances) and chances[0] < chances[1] < chances[3] == chances[4] == win_chance({"cp": 300})
+    assert win_chance({"mate": 3}, 800) == 1
 
 
 def test_accuracy_range():
@@ -53,10 +60,10 @@ def test_capture_gain_counts_recaptures_and_pins():
 
 def test_sacrifice():
     greek = chess.Board("r1bq1rk1/pppn1ppp/4p3/3pP3/1b1P4/2NB1N2/PPP2PPP/R1BQK2R w KQ - 0 1")
-    assert is_sacrifice(greek, chess.Move.from_uci("d3h7"))
-    assert not is_sacrifice(greek, chess.Move.from_uci("e1g1"))
+    assert given_up(greek, chess.Move.from_uci("d3h7")) == [chess.H7]
+    assert not given_up(greek, chess.Move.from_uci("e1g1"))
     trade = chess.Board("4k3/8/8/3q4/8/8/8/3QK3 w - - 0 1")
-    assert not is_sacrifice(trade, chess.Move.from_uci("d1d5"))
+    assert not given_up(trade, chess.Move.from_uci("d1d5"))
 
 
 def test_loss_bands():
@@ -66,6 +73,9 @@ def test_loss_bands():
     for cp, name in expected.items():
         assert label(fen, "h7h5", before, [line("d2d4", -cp)]) == name, cp
     assert label(fen, "f8c5", before, [line("d2d4", -30)]) == "best"
+    # The same loss costs a beginner fewer expected points.
+    assert label(fen, "h7h5", before, [line("d2d4", 250)], rating=800) == "mistake"
+    assert label(fen, "h7h5", before, [line("d2d4", 250)], rating=2300) == "blunder"
 
 
 def test_book_brilliant_great_and_miss():
@@ -75,6 +85,19 @@ def test_book_brilliant_great_and_miss():
     assert label(greek, "e1g1", [line("e1g1", 60), line("a2a3", -200)], [line("c7c5", -60)]) == "great"
     assert label(greek, "h2h4", [line("d3h7", 400), line("e1g1", 60)], [line("c7c5", 0)], previous_loss=0.3) == "miss"
     assert label(greek, "h2h4", [line("d3h7", 400), line("e1g1", 60)], [line("c7c5", 0)]) == "blunder"
+
+
+def test_great_needs_a_critical_moment():
+    # The second-best move wins as well, or even the best one leaves you lost.
+    assert label(GREEK, "e1g1", [line("e1g1", 900), line("a2a3", 500)], [line("c7c5", -900)]) == "best"
+    assert label(GREEK, "e1g1", [line("e1g1", -500), line("a2a3", -900)], [line("c7c5", 500)]) == "best"
+
+
+def test_letting_a_short_mate_go_is_a_miss():
+    fen = "6k1/5ppp/8/8/8/8/8/RR4K1 w - - 0 1"
+    assert label(fen, "a1a2", [line("b1b8", mate=1)], [line("h7h6", -600)]) == "miss"
+    assert label(fen, "a1a2", [line("b1b8", mate=9)], [line("h7h6", -600)]) == "mistake"
+    assert label(fen, "a1a2", [line("b1b8", mate=1)], [line("h7h6", 300)]) == "blunder"
 
 
 def test_a_recapture_is_not_great():
@@ -153,20 +176,23 @@ def test_reading_both_sites():
     assert (game["white"]["name"], game["outcome"], game["clock"]) == ("Stockfish level 3", "win", "10 min")
 
 
-GREEK = "r1bq1rk1/pppn1ppp/4p3/3pP3/1b1P4/2NB1N2/PPP2PPP/R1BQK2R w KQ - 0 1"
-
-
-def test_brilliant_needs_a_clearly_worse_alternative_and_an_open_game():
+def test_brilliant_is_an_offer_among_the_best_moves_of_an_open_game():
     after = [line("g8h7", -300)]
-    assert label(GREEK, "d3h7", [line("d3h7", 300), line("e1g1", 290)], after) == "best"
+    assert label(GREEK, "d3h7", [line("d3h7", 300), line("e1g1", 290)], after) == "brilliant"
+    assert label(GREEK, "d3h7", [line("e1g1", 302), line("d3h7", 300)], after) == "brilliant"
+    assert label(GREEK, "d3h7", [line("e1g1", 340)], after) == "good"
     assert label(GREEK, "d3h7", [line("d3h7", 1000), line("e1g1", 700)], [line("g8h7", -1000)]) == "best"
-    assert label(GREEK, "d3h7", [line("e1g1", 302), line("d3h7", 300)], after) == "excellent"
+    assert label(GREEK, "d3h7", [line("d3h7", -50), line("e1g1", -90)], [line("g8h7", 50)]) == "best"
 
 
-def test_a_stronger_player_needs_more_for_brilliant():
-    close = [line("d3h7", 300), line("e1g1", 200)]
-    assert label(GREEK, "d3h7", close, [line("g8h7", -300)], rating=800) == "brilliant"
-    assert label(GREEK, "d3h7", close, [line("g8h7", -300)], rating=2400) == "best"
+def test_leaving_a_piece_hanging_is_brilliant_only_when_nothing_else_works():
+    # Chess.com does not call this castling brilliant: 10...d6 was about as good, and the knight stays pinned.
+    fen = "r1bqk2r/pppp1p1p/6p1/3P4/3bn3/5P2/PPP1Q1PP/R1B1KB1R b KQkq - 0 10"
+    after = [line("f3e4", -167)]
+    assert label(fen, "e8g8", [line("e8g8", 167), line("d7d6", 130)], after, rating=200) == "best"
+    # A stronger player needs a bigger difference.
+    assert label(fen, "e8g8", [line("e8g8", 167), line("d7d6", 60)], after, rating=800) == "brilliant"
+    assert label(fen, "e8g8", [line("e8g8", 167), line("d7d6", 60)], after, rating=2400) == "best"
     # A queen given up and won back at once is routine for a strong player.
     fen, moves = "3qk3/8/8/3r4/8/2N5/8/3QK3 w - - 0 1", ["d1d5", "d8d5", "c3d5"]
     assert not won_back(chess.Board(fen), moves, 0) and won_back(chess.Board(fen), moves, 1)
@@ -178,6 +204,10 @@ def test_tricky_is_a_slightly_worse_threat_with_one_good_answer():
     assert label(fen, "b5c7", before, [line("e8d7", -60), line("e8f7", -300)]) == "tricky"
     assert label(fen, "b5c7", before, [line("e8d7", -60), line("e8f7", -70)]) == "good"
     assert label(fen, "b5c3", before, [line("e8d7", -60), line("e8f7", -300)]) == "good"
+    # A sacrifice is a trap when taking is wrong, not when taking is the answer.
+    before = [line("e1g1", 300)]
+    assert label(GREEK, "d3h7", before, [line("g8h8", -260), line("g8h7", -700)]) == "tricky"
+    assert label(GREEK, "d3h7", before, [line("g8h7", -260), line("g8h8", -700)]) == "good"
 
 
 def test_estimated_rating():

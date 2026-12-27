@@ -1,10 +1,10 @@
 // The review screen. The game's own moves, accuracy and counts never change here; moves the
 // player tries out live in `side`, a separate line that Resume throws away.
-import { NO_ROOM, backend } from "./backend.js?v=c21ba0a399";
-import { Board } from "./board.js?v=c21ba0a399";
-import { LABELS, badge } from "./labels.js?v=c21ba0a399";
-import { play, soundOn, toggleSound } from "./sound.js?v=c21ba0a399";
-import { loadEvals, saveEvals } from "./store.js?v=c21ba0a399";
+import { NO_ROOM, backend } from "./backend.js?v=047fae4593";
+import { Board } from "./board.js?v=047fae4593";
+import { LABELS, badge } from "./labels.js?v=047fae4593";
+import { play, soundOn, toggleSound } from "./sound.js?v=047fae4593";
+import { loadEvals, saveEvals } from "./store.js?v=047fae4593";
 
 const $ = (id) => document.getElementById(id);
 const escape = (value) => String(value).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -365,6 +365,8 @@ function drawReport() {
       return `<tr style="--label:${color}">${cell("white")}<th scope="row">${badge(key)}${name}</th>${cell("black")}</tr>`;
     }).join("")}</tbody>
     <tfoot><tr><td>${report.estimate.white ?? "–"}</td><th scope="row">Estimated Elo</th><td>${report.estimate.black ?? "–"}</td></tr></tfoot>`;
+  $("meanings").innerHTML = Object.entries(LABELS).map(([key, { name, means }]) =>
+    `<div><dt>${badge(key)}${name}</dt><dd>${means}</dd></div>`).join("");
   $("opening").textContent = report.opening ? `${report.opening.name} (${report.opening.eco})` : "";
   drawGraph();
 }

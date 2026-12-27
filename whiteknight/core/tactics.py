@@ -36,14 +36,15 @@ def best_capture_gain(board: chess.Board) -> int:
     return max((capture_gain(board, square) for square in targets), default=0)
 
 
-def is_sacrifice(board: chess.Board, move: chess.Move) -> bool:
-    """Whether the move lets the opponent win a piece (not just a pawn) by force on one square."""
+def given_up(board: chess.Board, move: chess.Move) -> list[chess.Square]:
+    """Where the move lets the opponent win a piece (not just a pawn) by force."""
     won = captured_value(board, move)
     if move.promotion:
         won += VALUES[move.promotion] - 1
     mover = board.turn
     after = board.copy(stack=False)
     after.push(move)
+    squares = []
     for square in chess.SquareSet(after.occupied_co[mover] & ~after.pawns & ~after.kings):
         lost = capture_gain(after, square)
         if lost - won < 2:
@@ -53,8 +54,9 @@ def is_sacrifice(board: chess.Board, move: chess.Move) -> bool:
             then = after.copy(stack=False)
             then.push(reply)
             if best_capture_gain(then) < lost - 1 or any(_mates(then, m) for m in then.legal_moves):
-                return True
-    return False
+                squares.append(square)
+                break
+    return squares
 
 
 def is_threat(board: chess.Board, move: chess.Move) -> bool:

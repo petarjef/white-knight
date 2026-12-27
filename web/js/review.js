@@ -365,6 +365,8 @@ function drawReport() {
       return `<tr style="--label:${color}">${cell("white")}<th scope="row">${badge(key)}${name}</th>${cell("black")}</tr>`;
     }).join("")}</tbody>
     <tfoot><tr><td>${report.estimate.white ?? "–"}</td><th scope="row">Estimated Elo</th><td>${report.estimate.black ?? "–"}</td></tr></tfoot>`;
+  $("meanings").innerHTML = Object.entries(LABELS).map(([key, { name, means }]) =>
+    `<div><dt>${badge(key)}${name}</dt><dd>${means}</dd></div>`).join("");
   $("opening").textContent = report.opening ? `${report.opening.name} (${report.opening.eco})` : "";
   drawGraph();
 }

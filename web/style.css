@@ -180,6 +180,13 @@ progress::-moz-progress-bar { background: var(--maple); }
 #counts tfoot td { color: inherit; padding-top: .45rem; }
 #counts td.none { color: #7e919e; font-weight: 400; }
 .opening { padding: .3rem 1.1rem .7rem; color: var(--muted); text-align: center; }
+.meanings { margin: 0 1.1rem; padding: .7rem 0 .9rem; border-top: 1px solid var(--seam); font-size: .9rem; }
+.meanings summary { width: fit-content; margin: 0 auto; color: var(--muted); cursor: pointer; }
+.meanings summary:hover { color: var(--ivory); }
+.meanings dl { margin: .8rem 0 0; display: grid; gap: .55rem; }
+.meanings div { display: grid; grid-template-columns: 8.2rem 1fr; gap: .6rem; }
+.meanings dt { display: flex; gap: .5rem; font-weight: 600; }
+.meanings dd { margin: 0; color: var(--muted); }
 .verdict { font-size: .95rem; padding: .75rem 1.1rem; min-height: 7.4rem; display: grid; align-content: start; gap: .25rem; border-bottom: 1px solid var(--seam); color: var(--muted); }
 .verdict h2 { display: flex; align-items: center; gap: .5rem; font-size: 1.1rem; font-weight: 400; color: var(--ivory); }
 .verdict h2 .badge { width: 1.5em; height: 1.5em; }

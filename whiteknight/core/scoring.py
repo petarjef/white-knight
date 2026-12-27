@@ -8,12 +8,20 @@ WIN_SLOPE = 0.00368208
 CP_LIMIT = 1000
 
 
-def win_chance(score: dict) -> float:
-    """Expected points (0 to 1) for the side the score belongs to."""
+# That fit is on players around 2300. The same lead wins less often in weaker hands: on the results of 590
+# public games the slope came out near 0.0015 below 600, 0.0021 from 600 to 1200 and 0.0031 from 1600 up.
+# The line below stays a little above that for beginners, where it matched Chess.com's labels better.
+FULL_SLOPE_FROM = 2300
+SLOPE_AT_ZERO = 0.525  # share of WIN_SLOPE left at rating 0
+
+
+def win_chance(score: dict, rating: int | None = None) -> float:
+    """Expected points (0 to 1) for the side the score belongs to, for a player of this rating if given."""
     if "mate" in score:
         return 1.0 if score["mate"] > 0 else 0.0
     cp = max(-CP_LIMIT, min(CP_LIMIT, score["cp"]))
-    return 1 / (1 + math.exp(-WIN_SLOPE * cp))
+    share = 1.0 if rating is None else SLOPE_AT_ZERO + (1 - SLOPE_AT_ZERO) * min(1.0, rating / FULL_SLOPE_FROM)
+    return 1 / (1 + math.exp(-WIN_SLOPE * share * cp))
 
 
 def flip(score: dict) -> dict:

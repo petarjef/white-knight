@@ -1,5 +1,5 @@
 // Knocks from a real wooden board. Loaded after the first click, because browsers keep pages silent until then.
-import { loadSound, saveSound } from "./store.js?v=c21ba0a399";
+import { loadSound, saveSound } from "./store.js?v=047fae4593";
 
 const FILES = { move: ["move-1", "move-2", "move-3"], capture: ["capture"], castle: ["castle"] };
 const VERSION = new URL(import.meta.url).search; // new sounds come with a new version, not from the browser's old copy
