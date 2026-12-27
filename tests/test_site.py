@@ -42,3 +42,8 @@ def test_new_sounds_replace_the_old_ones_at_once():
     for name in sounds:
         assert f'"assets/sounds/{name}?v={version}"' in worker, "A page run by the previous version would play its old copy"
         assert (SITE / "assets" / "sounds" / name).read_bytes() == (SITE.parent / "web" / "assets" / "sounds" / name).read_bytes()
+
+
+def test_a_page_from_before_an_update_is_loaded_again():
+    version = re.search(r'VERSION = "(\w+)"', (SITE / "sw.js").read_text(encoding="utf-8"))[1]
+    assert f'new URL("./app.js?v={version}", import.meta.url)' in (SITE / "js" / "app.js").read_text(encoding="utf-8")

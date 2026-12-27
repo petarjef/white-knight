@@ -31,27 +31,27 @@ def flip(score: dict) -> dict:
     return {"cp": -score["cp"]}
 
 
-# Accuracy is fitted to the figures Chess.com publishes with its games: 546 public games, 1092 figures,
-# Stockfish 19 at depth 16. On games left out of the fit it lands 3.0 points from Chess.com's number on
-# average, and within 2 points on 45 in 100. Most of what is left moves both players of a game together
-# and follows nothing in the game, the players or the date.
-GENTLE = (0.0015, 0.10)  # slope of the chance curve, and how fast a move's worth falls with lost chances
-STEEP = (WIN_SLOPE, 0.03)
-WORTH_GENTLE, WORTH_STEEP, ACCURACY_OFFSET = 100.47, 99.66, -99.78
-FORCED = -42.87  # a move with no alternative earns less
+# Accuracy is fitted to the figures Chess.com publishes with its games. Chess.com changed its calculation on
+# 13 November 2026, so only games from that day on count: 350 public games, 700 figures, Stockfish 19.
+# On 64 games of other players, kept out of the fit, it lands 2.3 points from Chess.com's number on average,
+# and within 2 points on half of them. Most of what is left moves both players of a game together and follows nothing in the
+# game, the players or the date.
+CHANCE_SLOPE = 0.0031
+# A move's worth falls slowly for the first few points of lost chances, then fast: exp(-(lost / 12) ** 1.5).
+LOSS_SCALE, LOSS_POWER = 12.0, 1.5
+WORTH, ACCURACY_OFFSET = 164.70, -64.55
+FORCED = -34.04  # a move with no alternative earns less
 # Not playing the engine's choice costs extra where the game is already going one way.
-LOOSE_WHEN_MATING, LOOSE_WHEN_WINNING, LOOSE_WHEN_MATED = -17.52, -9.76, -22.79
+LOOSE_WHEN_MATING, LOOSE_WHEN_WINNING, LOOSE_WHEN_MATED = -23.40, -13.67, -34.51
 
 
-def _worth(before: dict, after: dict, shape: tuple[float, float]) -> float:
-    slope, decay = shape
-
+def _worth(before: dict, after: dict) -> float:
     def chance(score: dict) -> float:
         if "mate" in score:
             return 100.0 if score["mate"] > 0 else 0.0
-        return 100 / (1 + math.exp(-slope * score["cp"]))
+        return 100 / (1 + math.exp(-CHANCE_SLOPE * score["cp"]))
 
-    return math.exp(-decay * max(0.0, chance(before) - chance(after)))
+    return math.exp(-((max(0.0, chance(before) - chance(after)) / LOSS_SCALE) ** LOSS_POWER))
 
 
 def accuracy(moves: list[tuple[dict, dict, bool, bool]]) -> float | None:
@@ -68,9 +68,9 @@ def accuracy(moves: list[tuple[dict, dict, bool, bool]]) -> float | None:
     for before, after, top, forced in moves:
         total += FORCED * forced
         if top:
-            total += WORTH_GENTLE + WORTH_STEEP
+            total += WORTH
             continue
-        total += WORTH_GENTLE * _worth(before, after, GENTLE) + WORTH_STEEP * _worth(before, after, STEEP)
+        total += WORTH * _worth(before, after)
         if "mate" in before:
             total += LOOSE_WHEN_MATING if before["mate"] > 0 else LOOSE_WHEN_MATED
         elif 150 < before["cp"] <= 500:

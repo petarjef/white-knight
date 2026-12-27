@@ -10,21 +10,27 @@ from __future__ import annotations
 import chess
 
 from .book import in_book
-from .scoring import flip, win_chance
-from .tactics import capture_gain, captured_value, given_up, is_threat, won_back
+from .scoring import CP_LIMIT, flip, win_chance
+from .tactics import capture_gain, captured_value, given_up, is_threat, material_after, won_back
 
 LABELS = ("brilliant", "great", "tricky", "best", "excellent", "good", "book", "inaccuracy", "mistake", "miss", "blunder")
 BANDS = ((0.02, "excellent"), (0.05, "good"), (0.10, "inaccuracy"), (0.20, "mistake"))
 
-NEAR_BEST = 0.02         # the most a brilliant move may cost
+NEAR_BEST = BANDS[0][0]   # the most a brilliant move may cost
 STILL_FINE = 0.50        # a brilliant move may not leave you worse
-WON_ANYWAY = 600         # no brilliancies when another move already wins, in centipawns
-GREAT_GAP = 0.10         # after a great move, any other would have been a mistake at least
+WON_ANYWAY = 800         # no brilliancies when another move already wins, in centipawns
+GREAT_GAP = 0.075        # how much worse any other move must be when only one is good
 STILL_WINNING = 0.80     # nothing was critical if the second-best move wins as well
 STILL_LOST = 0.20        # or if even the best one leaves you lost
-PUNISHABLE = 0.10        # opponent's slip that is worth punishing
+ALREADY_WINNING = 0.70   # keeping a win you had before the opponent's move is not great either
+PUNISHABLE = 0.08        # opponent's slip that is worth punishing
 MISS_SLACK = 0.11        # how much more than that slip a missed chance may cost
-MATE_IN_SIGHT = 5        # a mate this short is a chance to miss, whoever made it possible
+HOLDS = 0.45             # a missed tactic would at least have held the game
+TURNING_POINT = 0.15     # an opponent's slip this big makes even a plain capture the move that decides
+MATE_IN_SIGHT = 3        # a mate this short is a chance to miss, and a mistake to walk into
+MATE_DELAY = 3           # as long as it takes at least this many moves more
+THROWN_AWAY = 150        # in a lost position: this much worse in centipawns,
+THROWN_PIECE = 3         # with this much more material gone, is still a mistake
 TRICKY_GAP = 0.10        # how much worse the opponent's second-best answer must be
 TRICKY_FROM = 0.30       # a tricky move still leaves you in the game
 USUAL_RATING = 1500      # when the player's rating is unknown
@@ -57,17 +63,26 @@ def _score(line: dict) -> dict:
     return {"mate": line["mate"]} if "mate" in line else {"cp": line["cp"]}
 
 
+def _chance(score: dict, rating: int) -> float:
+    """Winning chance for the loss of a move. A mate counts as a lead of ten pawns: finding a long one
+    or allowing it in a decided game changes little, and short ones have their own rules."""
+    if "mate" in score:
+        score = {"cp": CP_LIMIT if score["mate"] > 0 else -CP_LIMIT}
+    return win_chance(score, rating)
+
+
 def _wins_easily(score: dict) -> bool:
     return score["mate"] > 0 if "mate" in score else score["cp"] >= WON_ANYWAY
 
 
 def judge(board: chess.Board, move: chess.Move, before: dict, after: dict,
-          previous_loss: float = 0.0, previous_move: chess.Move | None = None, previous_captured: bool = False,
+          previous_loss: float = 0.0, previous_move: chess.Move | None = None, previous_captured: int = 0,
           allow_book: bool = True, rating: int | None = None) -> dict:
     """Label one move.
 
     `before` and `after` come from position_eval. `previous_loss` is what the opponent's last
-    move cost them; `previous_move` and `previous_captured` recognise plain recaptures.
+    move cost them; `previous_move` and `previous_captured`, the value of what it took, recognise plain
+    recaptures.
     `rating` is the player's: it decides how much a lead is worth and what it takes to be brilliant.
     """
     level = rating or USUAL_RATING
@@ -76,7 +91,8 @@ def judge(board: chess.Board, move: chess.Move, before: dict, after: dict,
     lines = before["lines"]
     is_top = bool(lines) and lines[0]["pv"][0] == move.uci()
     mates = "mate" in after["score"] and after["score"]["mate"] == 0
-    loss = 0.0 if is_top or mates else max(0.0, best - now)
+    reached = flip(after["score"])
+    loss = 0.0 if is_top or mates else max(0.0, _chance(before["score"], level) - _chance(reached, level))
 
     def result(label: str) -> dict:
         return {"label": label, "loss": loss, "win_before": best, "win_after": now}
@@ -87,7 +103,12 @@ def judge(board: chess.Board, move: chess.Move, before: dict, after: dict,
         return result("book")
 
     only_move = board.legal_moves.count() == 1
-    second = win_chance(_score(lines[1]), level) if len(lines) > 1 else None
+    second = _chance(_score(lines[1]), level) if len(lines) > 1 else None
+    # One good move, and the game hangs on it.
+    critical = second is not None and best - second >= GREAT_GAP and second < STILL_WINNING and best > STILL_LOST
+
+    def takes_back(reply: chess.Move) -> bool:
+        return bool(previous_captured) and previous_move is not None and previous_move.to_square == reply.to_square
 
     if loss <= NEAR_BEST and not only_move:
         # What else there was: the engine's choice, or its second choice after the move that was played.
@@ -99,20 +120,36 @@ def judge(board: chess.Board, move: chess.Move, before: dict, after: dict,
             line = [move.uci(), *(after["lines"][0]["pv"] if after["lines"] else [])]
             if squares and (needed or move.to_square in squares) and not won_back(board, line, obvious_within(level)):
                 return result("brilliant")
-        recapture = previous_captured and previous_move is not None and previous_move.to_square == move.to_square
-        free_piece = captured_value(board, move) > 0 and capture_gain(board, move.to_square) >= 2
-        critical = second is not None and best - second >= GREAT_GAP and second < STILL_WINNING and best > STILL_LOST
-        if is_top and critical and not recapture and not free_piece:
+        # Anyone takes back, or takes a free piece. It is another matter right after the slip that turned
+        # the game, or after losing as much elsewhere.
+        won = capture_gain(board, move.to_square) if captured_value(board, move) else 0
+        plain = takes_back(move) or (won >= 2 and won > previous_captured)
+        if (is_top and critical and best - previous_loss < ALREADY_WINNING
+                and (not plain or previous_loss >= TURNING_POINT)):
             return result("great")
 
     if is_top or mates:
         return result("best")
-    label = next((name for limit, name in BANDS if loss < limit), "blunder")
+    label = next((name for limit, name in BANDS if loss <= limit), "blunder")
+    mate, kept = before["score"].get("mate", 0), reached.get("mate", 0)
+    if 0 < mate <= MATE_IN_SIGHT and now >= STILL_FINE and not 0 < kept < mate + MATE_DELAY:
+        return result("miss")
+    if label not in ("mistake", "blunder") and best <= STILL_LOST:
+        # The game was lost already, but this ends it: a short mate, or one more piece gone.
+        walks_into_mate = -MATE_IN_SIGHT <= kept < 0 and not kept - MATE_DELAY < mate < 0
+        thrown = ("cp" in before["score"] and "cp" in reached and before["score"]["cp"] - reached["cp"] >= THROWN_AWAY
+                  and material_after(board, lines[0]["pv"]) >= THROWN_PIECE
+                  + material_after(board, [move.uci(), *(after["lines"][0]["pv"] if after["lines"] else [])]))
+        if walks_into_mate or thrown:
+            return result("mistake")
     if label in ("mistake", "blunder"):
-        # The chance came from the opponent's slip and all that is lost is that chance, or it was a short mate.
+        # The chance came from the opponent's slip and all that is lost is that chance,
         slipped = previous_loss >= PUNISHABLE and loss <= previous_loss + MISS_SLACK
-        mate = 0 < before["score"].get("mate", 0) <= MATE_IN_SIGHT and now >= STILL_FINE
-        if slipped or mate:
+        # or a tactic was the only good move. Not taking back is no missed tactic.
+        chance = chess.Move.from_uci(lines[0]["pv"][0])
+        tactic = critical and best >= HOLDS and not takes_back(chance) and (
+            board.is_capture(chance) or board.gives_check(chance) or is_threat(board, chance) or bool(given_up(board, chance)))
+        if slipped or tactic:
             return result("miss")
     if label in ("good", "inaccuracy") and now >= TRICKY_FROM and len(after["lines"]) > 1:
         answer, other = (win_chance(_score(line), level) for line in after["lines"][:2])

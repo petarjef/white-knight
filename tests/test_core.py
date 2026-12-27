@@ -69,7 +69,7 @@ def test_sacrifice():
 def test_loss_bands():
     fen = "r1bqkb1r/pppp1ppp/2n2n2/4p3/4P3/P1N2N2/1PPP1PPP/R1BQKB1R b KQkq - 0 9"
     before = [line("f8c5", 40), line("d7d5", 35)]
-    expected = {40: "excellent", 20: "excellent", 0: "good", -60: "inaccuracy", -120: "mistake", -300: "blunder"}
+    expected = {40: "excellent", 20: "excellent", 5: "good", 0: "good", -10: "good", -60: "inaccuracy", -120: "mistake", -300: "blunder"}
     for cp, name in expected.items():
         assert label(fen, "h7h5", before, [line("d2d4", -cp)]) == name, cp
     assert label(fen, "f8c5", before, [line("d2d4", -30)]) == "best"
@@ -84,19 +84,67 @@ def test_book_brilliant_great_and_miss():
     assert label(greek, "d3h7", [line("d3h7", 300), line("e1g1", 60)], [line("g8h7", -300)]) == "brilliant"
     assert label(greek, "e1g1", [line("e1g1", 60), line("a2a3", -200)], [line("c7c5", -60)]) == "great"
     assert label(greek, "h2h4", [line("d3h7", 400), line("e1g1", 60)], [line("c7c5", 0)], previous_loss=0.3) == "miss"
-    assert label(greek, "h2h4", [line("d3h7", 400), line("e1g1", 60)], [line("c7c5", 0)]) == "blunder"
+    # Without a slip to punish: the only good move was a tactic, or it was a quiet one.
+    assert label(greek, "h2h4", [line("d3h7", 400), line("e1g1", 60)], [line("c7c5", 0)]) == "miss"
+    assert label(greek, "h2h4", [line("e1g1", 400), line("a2a3", 60)], [line("c7c5", 0)]) == "blunder"
+    # From a worse position there was no chance to miss.
+    assert label(greek, "h2h4", [line("d3h7", -150), line("e1g1", -400)], [line("c7c5", 700)]) == "blunder"
 
 
 def test_great_needs_a_critical_moment():
     # The second-best move wins as well, or even the best one leaves you lost.
     assert label(GREEK, "e1g1", [line("e1g1", 900), line("a2a3", 500)], [line("c7c5", -900)]) == "best"
     assert label(GREEK, "e1g1", [line("e1g1", -500), line("a2a3", -900)], [line("c7c5", 500)]) == "best"
+    # You were winning before the opponent's move too, unless that move is what gave it to you.
+    winning = [line("e1g1", 400), line("a2a3", -900)], [line("c7c5", -400)]
+    assert label(GREEK, "e1g1", *winning) == "best" and label(GREEK, "e1g1", *winning, previous_loss=0.3) == "great"
+
+
+def test_labels_chess_com_gave_in_a_game_of_two_800s():
+    # 33.Rxb7 Kxb7 34.Qb3+: the rook was given up for a perpetual check that White then missed.
+    fen = "2kr4/1p4p1/2pp1b2/4p1p1/3qP3/1R6/P1Q3PP/1KR5 w - - 0 33"
+    assert label(fen, "b3b7", [line("b3b2", 19)], [line("c8b7", 0)], rating=764) == "brilliant"
+    fen = "3r4/1k4p1/2pp1b2/4p1p1/3qP3/8/P1Q3PP/1KR5 w - - 0 34"
+    before, after = [line("c2c6", 0), line("a2a4", -719)], [line("d4b6", 773)]
+    captured = chess.Move.from_uci("c8b7")
+    assert label(fen, "c2b3", before, after, rating=764, previous_move=captured, previous_captured=5) == "miss"
+    # 16.fxe5: a piece was just lost on g5, so taking one on e5 is not an ordinary free capture.
+    fen = "2kr1b1r/pppq1pp1/3p4/4n1p1/4PPn1/1B6/PB2Q1PP/2KR3R w - - 0 16"
+    before = [line("f4e5", -212), line("f4g5", -507)]
+    captured = chess.Move.from_uci("h6g5")
+    assert label(fen, "f4e5", before, [line("d7c6", 220)], rating=764, previous_move=captured, previous_captured=3) == "great"
+
+
+def test_labels_chess_com_gave_in_six_other_games():
+    # 9.gxf3 after 8...Nxf3+??: taking back is great when the slip has just turned the game,
+    fen = "r1b1kbnr/pppp1ppp/8/6q1/4P3/1B3n2/PB2NPPP/RN1QK1R1 w Qkq - 7 9"
+    before, slip = [line("g2f3", 705), line("e1f1", -324)], chess.Move.from_uci("e5f3")
+    assert label(fen, "g2f3", before, [line("g5h5", -695)], previous_loss=0.51, rating=799, previous_move=slip) == "great"
+    # but 9.Qxh8+, a free rook, is not.
+    fen = "r1bqk2r/2p2pQp/p1p2n2/2b1p3/8/1P2P3/P1PP1PPP/RN2K1NR w KQkq - 0 9"
+    before, taken = [line("g7h8", 405), line("g7g5", -562)], chess.Move.from_uci("d6e5")
+    assert label(fen, "g7h8", before, [line("c5f8", -359)], rating=1013, previous_move=taken, previous_captured=3) == "best"
+
+
+def test_a_lost_position_can_still_be_made_worse():
+    # 12.Bb3 leaves the queen on e6 to a bishop. 43...Kf5 walks into mate in three.
+    fen = "1k1r1b1r/ppq1n1pp/3pQ3/4n3/2B5/4P3/PPb2PPP/R1B1K1NR w KQ - 3 12"
+    best = {"cp": -688, "pv": ["c4e2", "c2e4", "g1f3", "e4d5", "e6h3", "d5c4"]}
+    reply = {"cp": 943, "pv": ["c2f5", "g1f3", "f5e6", "b3e6", "d6d5", "f3e5"]}
+    assert label(fen, "c4b3", [best], [reply], rating=799) == "mistake"
+    assert label(fen, "c4b3", [best], [reply | {"cp": 750}], rating=799) == "excellent"
+    fen = "8/ppN4R/5k2/8/8/5P1p/P7/1K4R1 b - - 1 43"
+    assert label(fen, "f6f5", [line("f6e5", -1122)], [line("h7f7", mate=3)], rating=805) == "mistake"
+    assert label(fen, "f6f5", [line("f6e5", -1122)], [line("h7f7", mate=10)], rating=805) == "excellent"
+    assert label(fen, "f6f5", [line("f6e5", mate=-4)], [line("h7f7", mate=3)], rating=805) == "excellent"
 
 
 def test_letting_a_short_mate_go_is_a_miss():
     fen = "6k1/5ppp/8/8/8/8/8/RR4K1 w - - 0 1"
     assert label(fen, "a1a2", [line("b1b8", mate=1)], [line("h7h6", -600)]) == "miss"
-    assert label(fen, "a1a2", [line("b1b8", mate=9)], [line("h7h6", -600)]) == "mistake"
+    assert label(fen, "a1a2", [line("b1b8", mate=3)], [line("h7h6", mate=-6)]) == "miss"
+    assert label(fen, "a1a2", [line("b1b8", mate=3)], [line("h7h6", mate=-5)]) == "excellent"
+    assert label(fen, "a1a2", [line("b1b8", mate=9)], [line("h7h6", -600)]) == "inaccuracy"
     assert label(fen, "a1a2", [line("b1b8", mate=1)], [line("h7h6", 300)]) == "blunder"
 
 
@@ -106,7 +154,7 @@ def test_a_recapture_is_not_great():
     captured = chess.Move.from_uci("d5d2")
     board.push(captured)
     args = ([line("d1d2", 500), line("e1f1", -500)], [line("e8e7", -500)])
-    assert label(board.fen(), "d1d2", *args, previous_move=captured, previous_captured=True) == "best"
+    assert label(board.fen(), "d1d2", *args, previous_move=captured, previous_captured=1) == "best"
 
 
 def test_checkmate_is_best_even_when_the_engine_preferred_another_mate():
@@ -180,8 +228,8 @@ def test_brilliant_is_an_offer_among_the_best_moves_of_an_open_game():
     after = [line("g8h7", -300)]
     assert label(GREEK, "d3h7", [line("d3h7", 300), line("e1g1", 290)], after) == "brilliant"
     assert label(GREEK, "d3h7", [line("e1g1", 302), line("d3h7", 300)], after) == "brilliant"
-    assert label(GREEK, "d3h7", [line("e1g1", 340)], after) == "good"
-    assert label(GREEK, "d3h7", [line("d3h7", 1000), line("e1g1", 700)], [line("g8h7", -1000)]) == "best"
+    assert label(GREEK, "d3h7", [line("e1g1", 370)], after) == "good"
+    assert label(GREEK, "d3h7", [line("d3h7", 1000), line("e1g1", 800)], [line("g8h7", -1000)]) == "best"
     assert label(GREEK, "d3h7", [line("d3h7", -50), line("e1g1", -90)], [line("g8h7", 50)]) == "best"
 
 
@@ -191,8 +239,8 @@ def test_leaving_a_piece_hanging_is_brilliant_only_when_nothing_else_works():
     after = [line("f3e4", -167)]
     assert label(fen, "e8g8", [line("e8g8", 167), line("d7d6", 130)], after, rating=200) == "best"
     # A stronger player needs a bigger difference.
-    assert label(fen, "e8g8", [line("e8g8", 167), line("d7d6", 60)], after, rating=800) == "brilliant"
-    assert label(fen, "e8g8", [line("e8g8", 167), line("d7d6", 60)], after, rating=2400) == "best"
+    assert label(fen, "e8g8", [line("e8g8", 167), line("d7d6", 83)], after, rating=800) == "brilliant"
+    assert label(fen, "e8g8", [line("e8g8", 167), line("d7d6", 83)], after, rating=2400) == "best"
     # A queen given up and won back at once is routine for a strong player.
     fen, moves = "3qk3/8/8/3r4/8/2N5/8/3QK3 w - - 0 1", ["d1d5", "d8d5", "c3d5"]
     assert not won_back(chess.Board(fen), moves, 0) and won_back(chess.Board(fen), moves, 1)
@@ -205,7 +253,7 @@ def test_tricky_is_a_slightly_worse_threat_with_one_good_answer():
     assert label(fen, "b5c7", before, [line("e8d7", -60), line("e8f7", -70)]) == "good"
     assert label(fen, "b5c3", before, [line("e8d7", -60), line("e8f7", -300)]) == "good"
     # A sacrifice is a trap when taking is wrong, not when taking is the answer.
-    before = [line("e1g1", 300)]
+    before = [line("e1g1", 330)]
     assert label(GREEK, "d3h7", before, [line("g8h8", -260), line("g8h7", -700)]) == "tricky"
     assert label(GREEK, "d3h7", before, [line("g8h7", -260), line("g8h8", -700)]) == "good"
 

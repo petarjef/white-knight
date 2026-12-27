@@ -175,6 +175,9 @@ function offerApp() {
 }
 
 if (isWebsite) {
+  // Right after an update, a page the browser kept can ask for the old scripts and get the new ones. Load it again, once.
+  const [asked, got] = [import.meta.url, new URL("./app.js", import.meta.url).href];
+  if (asked !== got && performance.getEntriesByType("navigation")[0]?.type !== "reload") location.reload();
   if (!matchMedia("(display-mode: standalone)").matches && !navigator.standalone) offerApp();
   navigator.serviceWorker?.register("sw.js").catch((error) => console.warn("Offline copy unavailable:", error));
 }

@@ -16,6 +16,7 @@ import chess.pgn
 from . import book, games
 from .classify import LABELS, judge, position_eval
 from .scoring import accuracy, estimated_rating, flip, win_chance
+from .tactics import captured_value
 
 
 class ReviewError(ValueError):
@@ -159,7 +160,7 @@ def play(fen: str, uci: str) -> dict:
         raise ReviewError("That is not a legal move here.") from error
     if move not in board.legal_moves:
         raise ReviewError("That is not a legal move here.")
-    san, capture = board.san(move), board.is_capture(move)
+    san, capture = board.san(move), captured_value(board, move)
     ply = board.ply()
     board.push(move)
     return {"uci": uci, "san": san, "capture": capture, "ply": ply + 1, "fen": board.fen()}
@@ -181,7 +182,7 @@ def judge_move(fen: str, uci: str, before: dict | None, after: dict | None, prev
     previous = previous or {}
     verdict = judge(board, move, start, end, previous.get("loss", 0.0),
                     chess.Move.from_uci(previous["uci"]) if previous.get("uci") else None,
-                    bool(previous.get("capture")), rating=(ratings or {}).get("white" if board.turn else "black"))
+                    int(previous.get("capture") or 0), rating=(ratings or {}).get("white" if board.turn else "black"))
     return verdict | _best(board, start) | {"eval": _describe(follow, end)}
 
 
@@ -205,16 +206,16 @@ def review(pgn: str, evals: list[dict]) -> dict:
 
     for index, node in enumerate(game.mainline(), start=1):
         move, color = node.move, "white" if board.turn else "black"
-        entry = {"uci": move.uci(), "san": board.san(move), "capture": board.is_capture(move),
+        entry = {"uci": move.uci(), "san": board.san(move), "capture": captured_value(board, move),
                  "color": color, "number": board.fullmove_number, "clock": node.clock()}
         after_board = node.board()
         after = position_eval(after_board, evals[index])
         verdict = judge(board, move, before, after, previous.get("loss", 0.0), previous_move,
-                        bool(previous.get("capture")), rating=ratings[color])
+                        int(previous.get("capture") or 0), rating=ratings[color])
         # A transposition back into theory later in the game is not a book move any more.
         if verdict["label"] == "book" and any(m["label"] != "book" for m in moves):
             verdict = judge(board, move, before, after, previous.get("loss", 0.0), previous_move,
-                            bool(previous.get("capture")), allow_book=False, rating=ratings[color])
+                            int(previous.get("capture") or 0), allow_book=False, rating=ratings[color])
         entry |= verdict | _best(board, before)
         entry["fen"] = after_board.fen()
         entry["eval"] = _describe(after_board, after)

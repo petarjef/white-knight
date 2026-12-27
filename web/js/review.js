@@ -293,7 +293,7 @@ async function render() {
   const view = { fen: now.fen };
   if (now.uci) {
     view.move = { from: now.uci.slice(0, 2), to: now.uci.slice(2, 4), label: now.label };
-    if (now.best && now.best.uci !== now.uci && now.loss > 0.02) view.arrow = now.best.uci;
+    if (now.best && now.best.uci !== now.uci && (now.loss > 0.02 || ["miss", "mistake"].includes(now.label))) view.arrow = now.best.uci;
   }
   board.show(view);
   knock(now);

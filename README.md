@@ -40,16 +40,16 @@ The app and the website run the same Stockfish, so a game gets the same labels a
 | Label | When a move gets it |
 | --- | --- |
 | Brilliant | A piece sacrifice that is the best move or nearly so, doesn't leave you worse, in a game that wasn't already won |
-| Great | The only good move at a critical moment: it wins, saves or holds the game, and any other move would be at least a Mistake |
+| Great | The only good move when the game hangs on it: it turns a loss into a draw or a draw into a win, or it is the one move that survives |
 | Tricky | A Good move or an Inaccuracy that sets a trap (a fork, a mate threat, a sacrifice) and leaves the opponent one good way out |
 | Book | A known opening move |
 | Best | Stockfish's first choice |
-| Excellent | Costs less than 0.02 expected points |
-| Good | 0.02 to 0.05 |
-| Inaccuracy | 0.05 to 0.10 |
-| Mistake | 0.10 to 0.20 |
-| Blunder | 0.20 or more |
-| Miss | A Mistake or Blunder that lets your opponent's mistake or a short mate go unpunished |
+| Excellent | Costs up to 0.02 expected points |
+| Good | Up to 0.05 |
+| Inaccuracy | Up to 0.10 |
+| Mistake | Up to 0.20. In a lost position, also giving away one more piece or walking into a mate in three |
+| Blunder | More than 0.20 |
+| Miss | A Mistake or Blunder that fails to punish the opponent's mistake, or lets a winning tactic slip away. Also any move that lets a mate in three or less go |
 
 Expected points are your chances of winning, from 0 to 1. The same lead is worth less at 800 than at 2000, because weaker players let more leads slip. So a move that is a Blunder for a strong player can be a Mistake for a beginner.
 
@@ -57,9 +57,9 @@ Expected points are your chances of winning, from 0 to 1. The same lead is worth
 
 Close, but not the same, because Chess.com doesn't publish its formulas.
 
-Accuracy is fitted to 546 public games that carry Chess.com's own numbers. On games left out of the fit it is 3 points away on average, and about 4 in beginners' games and sharp openings.
+Accuracy is fitted to 350 public games that carry Chess.com's own numbers. Chess.com changed how it counts accuracy on 13 November 2026, so older reviews can differ more. On 64 newer games that were not used for the fit, it is 2.3 points away on average and within 3 points about three times in four. A single game can still be off by 5 or more.
 
-The limits from Excellent to Blunder are the ones Chess.com has published. How much a lead is worth at each rating is our own estimate from the results of 590 public games. Brilliant, Great, Tricky and Miss follow Chess.com's descriptions, so some of them will differ.
+The limits are the ones Chess.com has published. How much a lead is worth at each rating is our own estimate from the results of 590 public games. Brilliant, Great, Tricky and Miss follow Chess.com's descriptions and were tuned on seven of its game reviews. In those seven games, about two thirds of the moves it highlights get the same label here.
 
 Estimated Elo starts from the player's rating and moves with their accuracy and the result. Treat it as a rough guess.
 

@@ -20,8 +20,9 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (request.method !== "GET") return;
   if (request.mode === "navigate") {
-    // The newest page when there is a connection, the saved one when there is not.
-    event.respondWith(fetch(request).catch(() => caches.match("index.html", { cacheName: SITE })));
+    // The newest page when there is a connection, the saved one when there is not. GitHub lets the browser keep
+    // a page for ten minutes, and an old page does not fit the new scripts, so always ask.
+    event.respondWith(fetch(request.url, { cache: "no-cache" }).catch(() => caches.match("index.html", { cacheName: SITE })));
   } else if (url.origin === location.origin) {
     event.respondWith(caches.match(request, { cacheName: SITE }).then((saved) => saved ?? fetch(request)));
   } else if (url.hostname === "cdn.jsdelivr.net") {

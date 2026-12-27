@@ -1,10 +1,10 @@
 // The review screen. The game's own moves, accuracy and counts never change here; moves the
 // player tries out live in `side`, a separate line that Resume throws away.
-import { NO_ROOM, backend } from "./backend.js?v=047fae4593";
-import { Board } from "./board.js?v=047fae4593";
-import { LABELS, badge } from "./labels.js?v=047fae4593";
-import { play, soundOn, toggleSound } from "./sound.js?v=047fae4593";
-import { loadEvals, saveEvals } from "./store.js?v=047fae4593";
+import { NO_ROOM, backend } from "./backend.js?v=d3c9473584";
+import { Board } from "./board.js?v=d3c9473584";
+import { LABELS, badge } from "./labels.js?v=d3c9473584";
+import { play, soundOn, toggleSound } from "./sound.js?v=d3c9473584";
+import { loadEvals, saveEvals } from "./store.js?v=d3c9473584";
 
 const $ = (id) => document.getElementById(id);
 const escape = (value) => String(value).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -293,7 +293,7 @@ async function render() {
   const view = { fen: now.fen };
   if (now.uci) {
     view.move = { from: now.uci.slice(0, 2), to: now.uci.slice(2, 4), label: now.label };
-    if (now.best && now.best.uci !== now.uci && now.loss > 0.02) view.arrow = now.best.uci;
+    if (now.best && now.best.uci !== now.uci && (now.loss > 0.02 || ["miss", "mistake"].includes(now.label))) view.arrow = now.best.uci;
   }
   board.show(view);
   knock(now);

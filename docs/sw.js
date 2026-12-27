@@ -1,6 +1,6 @@
 // Keeps a copy of the website, so it opens like an app. tools/build_site.py fills in VERSION and FILES.
-const VERSION = "047fae4593";
-const FILES = ["app.webmanifest", "assets/board.webp", "assets/fonts/montserrat-latin-ext-wght-normal.woff2", "assets/fonts/montserrat-latin-wght-normal.woff2", "assets/icon-32.png", "assets/icon-512.png", "assets/icon.png", "assets/logo.webp", "assets/pieces/bB.svg", "assets/pieces/bK.svg", "assets/pieces/bN.svg", "assets/pieces/bP.svg", "assets/pieces/bQ.svg", "assets/pieces/bR.svg", "assets/pieces/wB.svg", "assets/pieces/wK.svg", "assets/pieces/wN.svg", "assets/pieces/wP.svg", "assets/pieces/wQ.svg", "assets/pieces/wR.svg", "assets/scene.png", "assets/sounds/capture.wav?v=047fae4593", "assets/sounds/castle.wav?v=047fae4593", "assets/sounds/move-1.wav?v=047fae4593", "assets/sounds/move-2.wav?v=047fae4593", "assets/sounds/move-3.wav?v=047fae4593", "core.zip?v=047fae4593", "index.html", "js/app.js?v=047fae4593", "js/backend.js?v=047fae4593", "js/board.js?v=047fae4593", "js/engine-worker.js?v=047fae4593", "js/labels.js?v=047fae4593", "js/py-worker.js?v=047fae4593", "js/review.js?v=047fae4593", "js/runtime.js?v=047fae4593", "js/sound.js?v=047fae4593", "js/store.js?v=047fae4593", "style.css?v=047fae4593", "vendor/stockfish/COPYING.txt", "vendor/stockfish/stockfish-19-lite-single.js", "vendor/stockfish/stockfish-19-lite-single.wasm", "vendor/stockfish/stockfish-19-single.js"];
+const VERSION = "d3c9473584";
+const FILES = ["app.webmanifest", "assets/board.webp", "assets/fonts/montserrat-latin-ext-wght-normal.woff2", "assets/fonts/montserrat-latin-wght-normal.woff2", "assets/icon-32.png", "assets/icon-512.png", "assets/icon.png", "assets/logo.webp", "assets/pieces/bB.svg", "assets/pieces/bK.svg", "assets/pieces/bN.svg", "assets/pieces/bP.svg", "assets/pieces/bQ.svg", "assets/pieces/bR.svg", "assets/pieces/wB.svg", "assets/pieces/wK.svg", "assets/pieces/wN.svg", "assets/pieces/wP.svg", "assets/pieces/wQ.svg", "assets/pieces/wR.svg", "assets/scene.png", "assets/sounds/capture.wav?v=d3c9473584", "assets/sounds/castle.wav?v=d3c9473584", "assets/sounds/move-1.wav?v=d3c9473584", "assets/sounds/move-2.wav?v=d3c9473584", "assets/sounds/move-3.wav?v=d3c9473584", "core.zip?v=d3c9473584", "index.html", "js/app.js?v=d3c9473584", "js/backend.js?v=d3c9473584", "js/board.js?v=d3c9473584", "js/engine-worker.js?v=d3c9473584", "js/labels.js?v=d3c9473584", "js/py-worker.js?v=d3c9473584", "js/review.js?v=d3c9473584", "js/runtime.js?v=d3c9473584", "js/sound.js?v=d3c9473584", "js/store.js?v=d3c9473584", "style.css?v=d3c9473584", "vendor/stockfish/COPYING.txt", "vendor/stockfish/stockfish-19-lite-single.js", "vendor/stockfish/stockfish-19-lite-single.wasm", "vendor/stockfish/stockfish-19-single.js"];
 const SITE = `site-${VERSION}`;
 const ENGINE = "stockfish-19"; // js/backend.js fills this one with the full Stockfish
 const PYTHON = "python"; // Pyodide's addresses carry its version, so its files never change
@@ -20,8 +20,9 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (request.method !== "GET") return;
   if (request.mode === "navigate") {
-    // The newest page when there is a connection, the saved one when there is not.
-    event.respondWith(fetch(request).catch(() => caches.match("index.html", { cacheName: SITE })));
+    // The newest page when there is a connection, the saved one when there is not. GitHub lets the browser keep
+    // a page for ten minutes, and an old page does not fit the new scripts, so always ask.
+    event.respondWith(fetch(request.url, { cache: "no-cache" }).catch(() => caches.match("index.html", { cacheName: SITE })));
   } else if (url.origin === location.origin) {
     event.respondWith(caches.match(request, { cacheName: SITE }).then((saved) => saved ?? fetch(request)));
   } else if (url.hostname === "cdn.jsdelivr.net") {
