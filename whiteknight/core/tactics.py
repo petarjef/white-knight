@@ -105,12 +105,16 @@ def _balance(board: chess.Board, color: chess.Color) -> int:
     return sum(VALUES[p.piece_type] * (1 if p.color == color else -1) for p in board.piece_map().values())
 
 
-def material_after(board: chess.Board, line: list[str], plies: int = 6) -> int:
-    """Material gained or lost by the side to move after the first moves of an engine line."""
+def material_after(board: chess.Board, line: list[str], plies: int = 6, settled: bool = False) -> int:
+    """Material gained or lost by the side to move after the first moves of an engine line,
+    and after the captures that follow them if it has to be settled."""
     mover, start = board.turn, _balance(board, board.turn)
     board = board.copy(stack=False)
-    for uci in line[:plies]:
-        board.push(chess.Move.from_uci(uci))
+    for ply, uci in enumerate(line):
+        move = chess.Move.from_uci(uci)
+        if ply >= plies and not (settled and board.is_capture(move)):
+            break
+        board.push(move)
     return _balance(board, mover) - start
 
 

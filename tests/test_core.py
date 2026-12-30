@@ -139,6 +139,26 @@ def test_a_lost_position_can_still_be_made_worse():
     assert label(fen, "f6f5", [line("f6e5", mate=-4)], [line("h7f7", mate=3)], rating=805) == "excellent"
 
 
+def test_a_queen_lost_a_few_moves_later_is_still_a_mistake():
+    # 15...Qf7 loses the queen to a discovered attack, but only on the eighth half-move of the engine's line.
+    fen = "2kr1b1Q/pppbq2p/3p2pn/3N4/2B1P3/6N1/P4PPP/1R3RK1 b - - 5 15"
+    best = {"cp": -746, "pv": "e7g7 h8g7 f8g7 c4a6 d7c6 d5e7 c8d7 e7c6 b7c6 a6c4 g7e5".split()}
+    reply = {"cp": 1125, "pv": "b1b7 d7c6 b7c7 f7c7 c4a6 c6b7 d5c7 h6f7 h8c3 b7a6 f1c1 f7e5".split()}
+    assert label(fen, "e7f7", [best], [reply], rating=771) == "mistake"
+    assert label(fen, "e7f7", [best], [reply | {"pv": reply["pv"][:6]}], rating=771) == "inaccuracy"
+
+
+def test_finding_a_mate_the_engine_had_not_seen_is_best():
+    fen = "4r3/2k1b2p/1p1p2p1/p1p5/P3P3/6NQ/5PPP/1RR3K1 w - - 3 26"
+    before = {"depth": 20, "lines": [{"cp": 1617, "pv": ["h3h7", "b6b5", "h7g6"]}]}
+    after = {"depth": 20, "lines": [{"mate": -7, "pv": ["e7d8", "c1b1", "d6d5"]}]}
+    move = review.judge_move(fen, "b1b6", before, after, ratings={"white": 776, "black": 771})
+    assert move["label"] == "best"
+    assert move["best"] == {"uci": "b1b6", "san": "Rxb6", "line": ["Rxb6", "Bd8", "Rcb1", "d5"]}
+    other = review.judge_move(fen, "b1b6", before, {"depth": 20, "lines": [{"cp": -1600, "pv": ["e7d8"]}]})
+    assert other["label"] == "excellent" and other["best"]["san"] == "Qxh7"
+
+
 def test_letting_a_short_mate_go_is_a_miss():
     fen = "6k1/5ppp/8/8/8/8/8/RR4K1 w - - 0 1"
     assert label(fen, "a1a2", [line("b1b8", mate=1)], [line("h7h6", -600)]) == "miss"

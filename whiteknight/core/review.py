@@ -183,13 +183,16 @@ def judge_move(fen: str, uci: str, before: dict | None, after: dict | None, prev
     verdict = judge(board, move, start, end, previous.get("loss", 0.0),
                     chess.Move.from_uci(previous["uci"]) if previous.get("uci") else None,
                     int(previous.get("capture") or 0), rating=(ratings or {}).get("white" if board.turn else "black"))
-    return verdict | _best(board, start) | {"eval": _describe(follow, end)}
+    return verdict | _best(board, start, move, end, verdict["label"]) | {"eval": _describe(follow, end)}
 
 
-def _best(board: chess.Board, evaluation: dict) -> dict:
+def _best(board: chess.Board, evaluation: dict, move: chess.Move, after: dict, label: str) -> dict:
+    """The best move and the line that follows. It is the move that was played if that was as good as the engine's."""
     if not evaluation["lines"]:
         return {"best": None}
     pv = evaluation["lines"][0]["pv"]
+    if label == "best" and pv[0] != move.uci():
+        pv = [move.uci(), *(after["lines"][0]["pv"] if after["lines"] else [])]
     return {"best": {"uci": pv[0], "san": board.san(chess.Move.from_uci(pv[0])), "line": _san_line(board, pv)}}
 
 
@@ -216,13 +219,13 @@ def review(pgn: str, evals: list[dict]) -> dict:
         if verdict["label"] == "book" and any(m["label"] != "book" for m in moves):
             verdict = judge(board, move, before, after, previous.get("loss", 0.0), previous_move,
                             int(previous.get("capture") or 0), allow_book=False, rating=ratings[color])
-        entry |= verdict | _best(board, before)
+        entry |= verdict | _best(board, before, move, after, verdict["label"])
         entry["fen"] = after_board.fen()
         entry["eval"] = _describe(after_board, after)
         opening = book.opening_name(after_board) or opening
         moves.append(entry)
-        sides[color].append((before["score"], flip(after["score"]), (entry["best"] or {}).get("uci") == entry["uci"],
-                             board.legal_moves.count() == 1))
+        engines_choice = bool(before["lines"]) and before["lines"][0]["pv"][0] == move.uci()
+        sides[color].append((before["score"], flip(after["score"]), engines_choice, board.legal_moves.count() == 1))
         previous, previous_move, before, board = entry, move, after, after_board
 
     won = {"1-0": 1, "0-1": -1}.get(game.headers.get("Result"), 0)

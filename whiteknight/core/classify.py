@@ -34,6 +34,7 @@ MATE_IN_SIGHT = 3        # a mate this short is a chance to miss, and a mistake 
 MATE_DELAY = 3           # as long as it takes at least this many moves more
 THROWN_AWAY = 150        # in a lost position: this much worse in centipawns,
 THROWN_PIECE = 3         # with this much more material gone, is still a mistake
+THROWN_QUEEN = 6         # or this much a move later: a queen for a minor piece
 TRICKY_GAP = 0.10        # how much worse the opponent's second-best answer must be
 TRICKY_FROM = 0.30       # a tricky move still leaves you in the game
 USUAL_RATING = 1500      # when the player's rating is unknown
@@ -144,7 +145,8 @@ def judge(board: chess.Board, move: chess.Move, before: dict, after: dict,
                 and (not plain or previous_loss >= TURNING_POINT)):
             return result("great")
 
-    if is_top or mates:
+    # A mate the engine had not seen when it chose its move is better than that move.
+    if is_top or mates or reached.get("mate", 0) > 0 and "mate" not in before["score"]:
         return result("best")
     label = next((name for limit, name in BANDS if loss <= limit), "blunder")
     mate, kept = before["score"].get("mate", 0), reached.get("mate", 0)
@@ -153,9 +155,12 @@ def judge(board: chess.Board, move: chess.Move, before: dict, after: dict,
     if label not in ("mistake", "blunder") and best <= STILL_LOST:
         # The game was lost already, but this ends it: a short mate, or one more piece gone.
         walks_into_mate = -MATE_IN_SIGHT <= kept < 0 and not kept - MATE_DELAY < mate < 0
-        thrown = ("cp" in before["score"] and "cp" in reached and before["score"]["cp"] - reached["cp"] >= THROWN_AWAY
-                  and material_after(board, lines[0]["pv"]) >= THROWN_PIECE
-                  + material_after(board, [move.uci(), *(after["lines"][0]["pv"] if after["lines"] else [])]))
+        thrown = False
+        if "cp" in before["score"] and "cp" in reached and before["score"]["cp"] - reached["cp"] >= THROWN_AWAY:
+            line = [move.uci(), *(after["lines"][0]["pv"] if after["lines"] else [])]
+            thrown = any(material_after(board, lines[0]["pv"], plies, settled)
+                         >= piece + material_after(board, line, plies, settled)
+                         for piece, plies, settled in ((THROWN_PIECE, 6, False), (THROWN_QUEEN, 8, True)))
         if walks_into_mate or thrown:
             return result("mistake")
     if label in ("mistake", "blunder"):
