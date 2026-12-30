@@ -1,7 +1,7 @@
 // The first two screens: finding a player and choosing a game.
-import { backend, isDesktop, isWebsite } from "./backend.js?v=d3c9473584";
-import { leaveReview, openReview } from "./review.js?v=d3c9473584";
-import { loadPlayer, savePlayer } from "./store.js?v=d3c9473584";
+import { backend, isDesktop, isWebsite } from "./backend.js?v=d38e6e3341";
+import { leaveReview, openReview } from "./review.js?v=d38e6e3341";
+import { loadPlayer, savePlayer } from "./store.js?v=d38e6e3341";
 
 const $ = (id) => document.getElementById(id);
 const SITES = { chesscom: "Chess.com", lichess: "Lichess" };
@@ -176,8 +176,8 @@ function offerApp() {
 
 if (isWebsite) {
   // Right after an update, a page the browser kept can ask for the old scripts and get the new ones. Load it again, once.
-  const [asked, got] = [import.meta.url, new URL("./app.js?v=d3c9473584", import.meta.url).href];
+  const [asked, got] = [import.meta.url, new URL("./app.js?v=d38e6e3341", import.meta.url).href];
   if (asked !== got && performance.getEntriesByType("navigation")[0]?.type !== "reload") location.reload();
   if (!matchMedia("(display-mode: standalone)").matches && !navigator.standalone) offerApp();
-  navigator.serviceWorker?.register("sw.js?v=d3c9473584").catch((error) => console.warn("Offline copy unavailable:", error));
+  navigator.serviceWorker?.register("sw.js?v=d38e6e3341").catch((error) => console.warn("Offline copy unavailable:", error));
 }

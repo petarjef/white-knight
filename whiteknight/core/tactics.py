@@ -50,10 +50,12 @@ def given_up(board: chess.Board, move: chess.Move) -> list[chess.Square]:
         if lost - won < 2:
             continue
         # A trade in disguise is no sacrifice: taking the piece leaves as much hanging in return.
+        # Compared with the whole piece, because taking back on its square is one of those returns.
+        whole = VALUES[after.piece_type_at(square)]
         for reply in after.generate_legal_moves(to_mask=chess.BB_SQUARES[square]):
             then = after.copy(stack=False)
             then.push(reply)
-            if best_capture_gain(then) < lost - 1 or any(_mates(then, m) for m in then.legal_moves):
+            if best_capture_gain(then) < whole - 1 or any(_mates(then, m) for m in then.legal_moves):
                 squares.append(square)
                 break
     return squares

@@ -17,8 +17,9 @@ LABELS = ("brilliant", "great", "tricky", "best", "excellent", "good", "book", "
 BANDS = ((0.02, "excellent"), (0.05, "good"), (0.10, "inaccuracy"), (0.20, "mistake"))
 
 NEAR_BEST = BANDS[0][0]   # the most a brilliant move may cost
+TRAP_COST = 0.06         # or this much for a weaker player, when taking the piece is not the best answer
 STILL_FINE = 0.50        # a brilliant move may not leave you worse
-WON_ANYWAY = 800         # no brilliancies when another move already wins, in centipawns
+WON_ANYWAY = 900         # no brilliancies when another move already wins, in centipawns
 GREAT_GAP = 0.075        # how much worse any other move must be when only one is good
 STILL_WINNING = 0.80     # nothing was critical if the second-best move wins as well
 STILL_LOST = 0.20        # or if even the best one leaves you lost
@@ -75,6 +76,12 @@ def _wins_easily(score: dict) -> bool:
     return score["mate"] > 0 if "mate" in score else score["cp"] >= WON_ANYWAY
 
 
+def trap_cost(rating: int) -> float:
+    """The most a sacrifice may cost when the opponent does better to leave the piece: TRAP_COST up to 1000,
+    as little as any other brilliant move from 2000."""
+    return TRAP_COST - (TRAP_COST - NEAR_BEST) * max(0.0, min(1.0, (rating - 1000) / 1000))
+
+
 def judge(board: chess.Board, move: chess.Move, before: dict, after: dict,
           previous_loss: float = 0.0, previous_move: chess.Move | None = None, previous_captured: int = 0,
           allow_book: bool = True, rating: int | None = None) -> dict:
@@ -110,11 +117,14 @@ def judge(board: chess.Board, move: chess.Move, before: dict, after: dict,
     def takes_back(reply: chess.Move) -> bool:
         return bool(previous_captured) and previous_move is not None and previous_move.to_square == reply.to_square
 
-    if loss <= NEAR_BEST and not only_move:
+    if loss <= max(NEAR_BEST, trap_cost(level)) and not only_move:
         # What else there was: the engine's choice, or its second choice after the move that was played.
         other = _score(lines[1]) if is_top and len(lines) > 1 else before["score"]
         if now >= STILL_FINE and not _wins_easily(other):
             squares = given_up(board, move)
+            answer = after["lines"][0]["pv"][0] if after["lines"] else None
+            if loss > NEAR_BEST and (not answer or chess.parse_square(answer[2:4]) in squares):
+                squares = []
             needed = is_top and second is not None and best - second >= brilliant_gap(level)
             # Leaving a piece hanging is brilliant only when nothing else works; offering one always is.
             line = [move.uci(), *(after["lines"][0]["pv"] if after["lines"] else [])]

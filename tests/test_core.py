@@ -229,8 +229,25 @@ def test_brilliant_is_an_offer_among_the_best_moves_of_an_open_game():
     assert label(GREEK, "d3h7", [line("d3h7", 300), line("e1g1", 290)], after) == "brilliant"
     assert label(GREEK, "d3h7", [line("e1g1", 302), line("d3h7", 300)], after) == "brilliant"
     assert label(GREEK, "d3h7", [line("e1g1", 370)], after) == "good"
-    assert label(GREEK, "d3h7", [line("d3h7", 1000), line("e1g1", 800)], [line("g8h7", -1000)]) == "best"
+    assert label(GREEK, "d3h7", [line("d3h7", 1000), line("e1g1", 900)], [line("g8h7", -1000)]) == "best"
     assert label(GREEK, "d3h7", [line("d3h7", -50), line("e1g1", -90)], [line("g8h7", 50)]) == "best"
+
+
+def test_a_trap_may_cost_a_weaker_player_a_little_more():
+    # 16...Bf3 was brilliant on Chess.com. Simpler moves won too, but 17.gxf3 Nxf3+ costs White the queen.
+    fen = "r2q1rk1/ppp3p1/3p3p/4p1P1/2PnP1b1/4N3/PPPQ2P1/R3K2R b KQ - 2 16"
+    assert given_up(chess.Board(fen), chess.Move.from_uci("g4f3")) == [chess.F3]
+    before = [line("d8g5", 861)]
+    assert label(fen, "g4f3", before, [line("e3f5", -654)], rating=768) == "brilliant"
+    assert label(fen, "g4f3", before, [line("e3f5", -654)], rating=2000) != "brilliant"
+    # Had taking the bishop been the best answer, it would only have been given away.
+    assert label(fen, "g4f3", before, [line("g2f3", -654)], rating=768) == "inaccuracy"
+    assert label(fen, "g4f3", [line("d8g5", 950)], [line("e3f5", -760)], rating=768) != "brilliant"
+
+
+def test_a_costly_stalemate_is_judged_without_an_engine_line():
+    fen = "7k/8/8/8/8/6q1/8/7K b - - 0 1"
+    assert label(fen, "g3f2", [line("g3f3", 40)], [], rating=768) == "good"
 
 
 def test_leaving_a_piece_hanging_is_brilliant_only_when_nothing_else_works():

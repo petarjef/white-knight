@@ -293,7 +293,8 @@ async function render() {
   const view = { fen: now.fen };
   if (now.uci) {
     view.move = { from: now.uci.slice(0, 2), to: now.uci.slice(2, 4), label: now.label };
-    if (now.best && now.best.uci !== now.uci && (now.loss > 0.02 || ["miss", "mistake"].includes(now.label))) view.arrow = now.best.uci;
+    if (now.best && now.best.uci !== now.uci && now.label !== "brilliant"
+        && (now.loss > 0.02 || ["miss", "mistake"].includes(now.label))) view.arrow = now.best.uci;
   }
   board.show(view);
   knock(now);
@@ -406,7 +407,7 @@ function drawVerdict(now) {
   }
   const who = now.color === "white" ? "White" : "Black";
   const [from, to] = [percent(now.win_before), percent(now.win_after)];
-  const drop = now.loss > 0.02 && from !== to ? `${who}'s winning chances fall from ${from} to ${to}.` : "";
+  const drop = now.loss > 0.02 && now.label !== "brilliant" && from !== to ? `${who}'s winning chances fall from ${from} to ${to}.` : "";
   const better = now.best && now.best.uci !== now.uci
     ? `<p class="better">Best was <strong>${escape(now.best.san)}</strong> <span>${now.best.line.slice(1, 6).map(escape).join(" ")}</span></p>` : "";
   box.innerHTML = `<h2>${badge(now.label)}<span><strong>${escape(now.san)}</strong> ${LABELS[now.label].says}</span>
