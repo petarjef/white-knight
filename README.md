@@ -2,7 +2,7 @@
 
 <h1 align="center">White Knight</h1>
 
-<p align="center">Free game review for your Chess.com and Lichess games, powered by Stockfish 19.<br>No account, no paywall.</p>
+<p align="center">White Knight reviews your Chess.com and Lichess games with Stockfish 19.<br>It is free and needs no account.</p>
 
 <p align="center"><a href="https://petarjef.github.io/white-knight/"><strong>Open it in your browser</strong></a></p>
 
@@ -29,7 +29,7 @@ The apps are free and not signed with a paid certificate, so your device asks on
 - Gets your last 20 games from Chess.com or Lichess. You can ask for only rapid, blitz or bullet.
 - Reviews any game you paste as PGN. Chess.com can take up to 12 hours to share a new game, so paste it if you just finished playing.
 - Labels every move and shows accuracy and estimated Elo for both players.
-- Shows the first report within seconds, then looks deeper while you read it.
+- Shows the first report within seconds, then checks every move at a greater depth while you read it.
 - Replaces a move with the one Stockfish prefers when you press **Best move**.
 - Lets you move any piece to try your own idea. **Resume** takes you back to the game, and your accuracy stays the same.
 
@@ -39,27 +39,27 @@ The app and the website run the same Stockfish, so a game gets the same labels a
 
 | Label | When a move gets it |
 | --- | --- |
-| Brilliant | A piece sacrifice that is the best move or nearly so, doesn't leave you worse, in a game that wasn't already won |
-| Great | The only good move when the game hangs on it: it turns a loss into a draw or a draw into a win, or it is the one move that survives |
-| Tricky | A Good move or an Inaccuracy that sets a trap (a fork, a mate threat, a sacrifice) and leaves the opponent one good way out |
+| Brilliant | You give up a piece, and that is the best move or close to it. You don't end up worse, and you weren't already winning easily |
+| Great | The only good move while the result is still open. Any other move costs at least 0.075 expected points more |
+| Tricky | A Good move or an Inaccuracy that threatens mate or a fork, or offers a piece, and leaves the opponent one good answer |
 | Book | A known opening move |
 | Best | Stockfish's first choice |
 | Excellent | Costs up to 0.02 expected points |
 | Good | Up to 0.05 |
 | Inaccuracy | Up to 0.10 |
-| Mistake | Up to 0.20. In a lost position, also giving away one more piece or walking into a mate in three |
+| Mistake | Up to 0.20. In a lost position, also a move that loses one more piece or allows a mate in three or less |
 | Blunder | More than 0.20 |
-| Miss | A Mistake or Blunder that fails to punish the opponent's mistake, or lets a winning tactic slip away. Also any move that lets a mate in three or less go |
+| Miss | A Mistake or Blunder that fails to punish the opponent's mistake, or misses a winning tactic. Also any move that misses a mate in three or less |
 
-Expected points are your chances of winning, from 0 to 1. The same lead is worth less at 800 than at 2000, because weaker players let more leads slip. So a move that is a Blunder for a strong player can be a Mistake for a beginner.
+Expected points are your chances of winning, from 0 to 1. The same lead is worth less at 800 than at 2000, because weaker players win fewer of the games in which they lead. So a move that is a Blunder for a strong player can be a Mistake for a beginner.
 
 ## How close is it to Chess.com?
 
-Close, but not the same, because Chess.com doesn't publish its formulas.
+The results are close but not the same, because Chess.com doesn't publish its formulas.
 
-Accuracy is fitted to 350 public games that carry Chess.com's own numbers. Chess.com changed how it counts accuracy on 13 November 2026, so older reviews can differ more. On 64 newer games that were not used for the fit, it is 2.3 points away on average and within 3 points about three times in four. A single game can still be off by 5 or more.
+We fitted our accuracy to 350 public games for which Chess.com shows its own. Chess.com changed how it calculates accuracy on 13 November 2026, so older reviews can differ more. On 64 newer games that were not used for the fit, it is 2.3 points away on average and within 3 points about three times in four. A single game can still be off by 5 or more.
 
-The limits are the ones Chess.com has published. How much a lead is worth at each rating is our own estimate from the results of 590 public games. Brilliant, Great, Tricky and Miss follow Chess.com's descriptions and were tuned on seven of its game reviews. In those seven games, about two thirds of the moves it highlights get the same label here.
+The limits are the ones Chess.com has published. How much a lead is worth at each rating is our own estimate from the results of 590 public games. Brilliant, Great, Tricky and Miss follow Chess.com's descriptions. We tuned them on seven of its game reviews and a few single moves. In those seven games, about two thirds of the moves it highlights get the same label here.
 
 Estimated Elo starts from the player's rating and moves with their accuracy and the result. Treat it as a rough guess.
 
@@ -95,7 +95,7 @@ GitHub Pages publishes `docs` from the `main` branch. A tag such as `v1.3.2` mak
 | `whiteknight` | The computer app: window, local server, Stockfish, game download |
 | `web` | The interface, shared by every version |
 | `docs` | The built website. Do not edit it by hand, run `tools/build_site.py` |
-| `android` | The Android app, which carries the website inside it |
+| `android` | The Android app, which contains the website |
 | `packaging` | What turns the code into the Windows app, and the checks for every version |
 | `tools` | Scripts that make the website, images, sounds and opening list |
 
