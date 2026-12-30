@@ -229,7 +229,7 @@ def test_brilliant_is_an_offer_among_the_best_moves_of_an_open_game():
     assert label(GREEK, "d3h7", [line("d3h7", 300), line("e1g1", 290)], after) == "brilliant"
     assert label(GREEK, "d3h7", [line("e1g1", 302), line("d3h7", 300)], after) == "brilliant"
     assert label(GREEK, "d3h7", [line("e1g1", 370)], after) == "good"
-    assert label(GREEK, "d3h7", [line("d3h7", 1000), line("e1g1", 900)], [line("g8h7", -1000)]) == "best"
+    assert label(GREEK, "d3h7", [line("d3h7", 1000), line("e1g1", 800)], [line("g8h7", -1000)]) == "best"
     assert label(GREEK, "d3h7", [line("d3h7", -50), line("e1g1", -90)], [line("g8h7", 50)]) == "best"
 
 
@@ -243,6 +243,27 @@ def test_a_trap_may_cost_a_weaker_player_a_little_more():
     # Had taking the bishop been the best answer, it would only have been given away.
     assert label(fen, "g4f3", before, [line("g2f3", -654)], rating=768) == "inaccuracy"
     assert label(fen, "g4f3", [line("d8g5", 950)], [line("e3f5", -760)], rating=768) != "brilliant"
+
+
+def test_sacrifices_chess_com_did_not_call_brilliant():
+    # 35...Rxe6 fxe6 and 30.Qexc4 Nxc4 31.Rxe7: simply taken, in games that were won already.
+    fen = "5k2/p3r1pp/1p2Bn2/4pP2/5q2/2PQ4/4K1PP/8 b - - 7 35"
+    assert label(fen, "e7e6", [line("f4h2", 850)], [line("f5e6", -808)], rating=784) == "excellent"
+    fen = "2Q5/r3q1kp/p4ppb/4np2/2p5/7P/P3QPP1/1N2RK1R w - - 0 30"
+    assert label(fen, "e2c4", [line("h3h4", 889)], [line("e5c4", -896)], rating=768) == "excellent"
+    # 6...Nf6: in check, with the knight attacked, Black loses a piece whatever they play.
+    fen = "r1bq1b1r/pppp1kpp/2n5/4P3/4n3/5Q2/PPP2PPP/RNB1K1NR b KQ - 1 6"
+    before = [line("e4f6", 19), line("f7e8", -119)]
+    assert label(fen, "e4f6", before, [line("e5f6", -45)], previous_loss=0.05, rating=786) == "great"
+    # 25.Kd2 steps out of check and leaves the rook, which was lost with any move but a worse one.
+    fen = "1k3b1r/p7/1p1N3p/1P3pp1/8/3Q2P1/P3PP1P/2r1K2R w K - 1 25"
+    assert label(fen, "e1d2", [line("e1d2", 687), line("d3d1", 200)], [line("c1h1", -687)], rating=783) == "best"
+    # 23...Rxg2+ gives a rook where a bishop's worth was lost anyway, and it mates.
+    fen = "4r2k/pp5p/2p2q2/2Pp1p2/PP2n1r1/4PP2/4N1P1/2RQ1RK1 b - - 0 23"
+    assert label(fen, "g4g2", [line("g4g2", mate=4), line("g4h4", 0)], [line("g1h1", mate=-3)], rating=2363) == "brilliant"
+    # One move earlier the bishop had better squares, so 5.Bxf7+ gave it up.
+    fen = "r1bqkb1r/pppp1ppp/2n5/4P3/2B1n3/8/PPP2PPP/RNBQK1NR w KQkq - 2 5"
+    assert label(fen, "c4f7", [line("c4f7", 117)], [line("e8f7", -117)], rating=783) == "brilliant"
 
 
 def test_a_costly_stalemate_is_judged_without_an_engine_line():

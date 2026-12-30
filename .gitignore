@@ -1,7 +1,6 @@
 .venv/
 __pycache__/
 .pytest_cache/
-.claude/
 
 # Stockfish itself: download it from stockfishchess.org
 engine/

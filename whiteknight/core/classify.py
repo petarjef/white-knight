@@ -11,15 +11,17 @@ import chess
 
 from .book import in_book
 from .scoring import CP_LIMIT, flip, win_chance
-from .tactics import capture_gain, captured_value, given_up, is_threat, material_after, won_back
+from .tactics import (capture_gain, captured_value, given_up, is_threat, material_after, net_loss, unavoidable_loss,
+                      won_back)
 
 LABELS = ("brilliant", "great", "tricky", "best", "excellent", "good", "book", "inaccuracy", "mistake", "miss", "blunder")
 BANDS = ((0.02, "excellent"), (0.05, "good"), (0.10, "inaccuracy"), (0.20, "mistake"))
 
 NEAR_BEST = BANDS[0][0]   # the most a brilliant move may cost
-TRAP_COST = 0.06         # or this much for a weaker player, when taking the piece is not the best answer
 STILL_FINE = 0.50        # a brilliant move may not leave you worse
-WON_ANYWAY = 900         # no brilliancies when another move already wins, in centipawns
+WON_ANYWAY = 800         # no brilliancies when another move already wins, in centipawns
+TRAP_COST = 0.06         # a trap, where taking the piece is not the best answer, may cost a weaker player this much
+TRAP_WON_ANYWAY = 900    # and may come in a game that is a little more won
 GREAT_GAP = 0.075        # how much worse any other move must be when only one is good
 STILL_WINNING = 0.80     # nothing was critical if the second-best move wins as well
 STILL_LOST = 0.20        # or if even the best one leaves you lost
@@ -72,13 +74,12 @@ def _chance(score: dict, rating: int) -> float:
     return win_chance(score, rating)
 
 
-def _wins_easily(score: dict) -> bool:
-    return score["mate"] > 0 if "mate" in score else score["cp"] >= WON_ANYWAY
+def _reaches(score: dict, limit: int) -> bool:
+    return score["mate"] > 0 if "mate" in score else score["cp"] >= limit
 
 
 def trap_cost(rating: int) -> float:
-    """The most a sacrifice may cost when the opponent does better to leave the piece: TRAP_COST up to 1000,
-    as little as any other brilliant move from 2000."""
+    """The most a trap may cost: TRAP_COST up to 1000, as little as any other brilliant move from 2000."""
     return TRAP_COST - (TRAP_COST - NEAR_BEST) * max(0.0, min(1.0, (rating - 1000) / 1000))
 
 
@@ -117,19 +118,24 @@ def judge(board: chess.Board, move: chess.Move, before: dict, after: dict,
     def takes_back(reply: chess.Move) -> bool:
         return bool(previous_captured) and previous_move is not None and previous_move.to_square == reply.to_square
 
-    if loss <= max(NEAR_BEST, trap_cost(level)) and not only_move:
+    if loss <= trap_cost(level) and not only_move:
         # What else there was: the engine's choice, or its second choice after the move that was played.
         other = _score(lines[1]) if is_top and len(lines) > 1 else before["score"]
-        if now >= STILL_FINE and not _wins_easily(other):
+        if now >= STILL_FINE and not _reaches(other, TRAP_WON_ANYWAY):
             squares = given_up(board, move)
             answer = after["lines"][0]["pv"][0] if after["lines"] else None
-            if loss > NEAR_BEST and (not answer or chess.parse_square(answer[2:4]) in squares):
+            trap = answer is not None and chess.parse_square(answer[2:4]) not in squares
+            if (loss > NEAR_BEST or _reaches(other, WON_ANYWAY)) and not trap:
                 squares = []
             needed = is_top and second is not None and best - second >= brilliant_gap(level)
             # Leaving a piece hanging is brilliant only when nothing else works; offering one always is.
             line = [move.uci(), *(after["lines"][0]["pv"] if after["lines"] else [])]
-            if squares and (needed or move.to_square in squares) and not won_back(board, line, obvious_within(level)):
-                return result("brilliant")
+            offered = move.to_square in squares
+            if squares and (needed or offered) and not won_back(board, line, obvious_within(level)):
+                # Losing what was lost anyway is no sacrifice. An offer has to give more than that.
+                anyway = unavoidable_loss(board)
+                if anyway < 2 or offered and net_loss(board, move) > anyway:
+                    return result("brilliant")
         # Anyone takes back, or takes a free piece. It is another matter right after the slip that turned
         # the game, or after losing as much elsewhere.
         won = capture_gain(board, move.to_square) if captured_value(board, move) else 0

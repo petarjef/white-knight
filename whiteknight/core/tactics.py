@@ -36,11 +36,13 @@ def best_capture_gain(board: chess.Board) -> int:
     return max((capture_gain(board, square) for square in targets), default=0)
 
 
+def _won_by(board: chess.Board, move: chess.Move) -> int:
+    return captured_value(board, move) + (VALUES[move.promotion] - 1 if move.promotion else 0)
+
+
 def given_up(board: chess.Board, move: chess.Move) -> list[chess.Square]:
     """Where the move lets the opponent win a piece (not just a pawn) by force."""
-    won = captured_value(board, move)
-    if move.promotion:
-        won += VALUES[move.promotion] - 1
+    won = _won_by(board, move)
     mover = board.turn
     after = board.copy(stack=False)
     after.push(move)
@@ -59,6 +61,23 @@ def given_up(board: chess.Board, move: chess.Move) -> list[chess.Square]:
                 squares.append(square)
                 break
     return squares
+
+
+def net_loss(board: chess.Board, move: chess.Move) -> int:
+    """The most the opponent can win with the next capture, less what the move itself won."""
+    after = board.copy(stack=False)
+    after.push(move)
+    return best_capture_gain(after) - _won_by(board, move)
+
+
+def unavoidable_loss(board: chess.Board) -> int:
+    """What the side to move loses even with the most careful move. Below 2 every piece can be kept."""
+    least = 100
+    for move in board.legal_moves:
+        least = min(least, net_loss(board, move))
+        if least < 2:
+            break
+    return least
 
 
 def is_threat(board: chess.Board, move: chess.Move) -> bool:
